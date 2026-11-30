@@ -60,6 +60,9 @@ import type {
   CrowdCommentBody,
   CrowdCommentDto,
   CrowdCommentsPageDto,
+  DesktopTokenDto,
+  DeviceApprovalDto,
+  DeviceCodeInfoDto,
   CrowdDirectoryQuery,
   CrowdMeDto,
   CrowdReportDto,
@@ -345,6 +348,15 @@ export function createApiClient(baseUrl: string, fetchFn: typeof fetch = fetch) 
         request<CommentDto>("PATCH", `/projects/${seg(slug)}/bugs/${number}/comments/${seg(id)}`, body),
       remove: (slug: string, number: number, id: string) =>
         request<void>("DELETE", `/projects/${seg(slug)}/bugs/${number}/comments/${seg(id)}`),
+    },
+    devices: {
+      info: (userCode: string) => request<DeviceCodeInfoDto>("GET", `/devices/codes/${seg(userCode)}`),
+      approve: (userCode: string) => request<DeviceApprovalDto>("POST", `/devices/codes/${seg(userCode)}/approve`),
+      deny: (userCode: string) => request<void>("POST", `/devices/codes/${seg(userCode)}/deny`),
+    },
+    desktopTokens: {
+      list: () => request<DesktopTokenDto[]>("GET", "/me/desktop-tokens"),
+      revoke: (id: string) => request<void>("DELETE", `/me/desktop-tokens/${seg(id)}`),
     },
     tokens: {
       list: (slug: string) => request<TokenDto[]>("GET", `/projects/${seg(slug)}/tokens`),

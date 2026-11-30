@@ -5,6 +5,8 @@ import { Layout } from "./components/Layout";
 import { Loading } from "./components/Loading";
 import { RequireAuth } from "./components/RequireAuth";
 import { HomeRoute } from "./pages/HomeRoute";
+import { AccountPage } from "./pages/AccountPage";
+import { ConnectPage } from "./pages/ConnectPage";
 import { InvitePage } from "./pages/InvitePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewProjectPage } from "./pages/NewProjectPage";
@@ -66,6 +68,8 @@ export function App() {
         <Route path="/" element={<HomeRoute />} />
         <Route element={<RequireAuth />}>
           <Route path="/projects/new" element={<NewProjectPage />} />
+          <Route path="/connect" element={<ConnectPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/p/:slug/settings" element={<ProjectSettingsPage />} />
         </Route>
         {/* Pratinjau undangan terbuka tanpa login; menerima baru meminta login (lihat InvitePage). */}

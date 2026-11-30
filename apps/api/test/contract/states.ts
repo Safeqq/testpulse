@@ -16,6 +16,8 @@ import {
   crowdReportComments,
   crowdReportEvents,
   crowdReports,
+  desktopTokens,
+  deviceCodes,
   invitations,
   manualCaseLabels,
   manualCases,
@@ -67,6 +69,10 @@ const TINI = { id: "1a1a1a1a-1a1a-4a1a-8a1a-1a1a1a1a1a1a", email: "tini@pact.dev
 const CROWD_REPORT_ID = "1b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b";
 const CROWD_COMMENT_ID = "1d1d1d1d-1d1d-4d1d-8d1d-1d1d1d1d1d1d";
 const TEAM_COMMENT_ID = "1f1f1f1f-1f1f-4f1f-8f1f-1f1f1f1f1f1f";
+// Aplikasi desktop (Tahap 6); sama dengan consumer web dan desktop.
+const USER_CODE = "ABCD-2345";
+const PACT_DEVICE_CODE = "pact-device-code";
+const DESKTOP_TOKEN_ID = "21212121-2121-4121-8121-212121212121";
 const CROWD_REPORT_FIELDS = {
   steps: "1. Buka keranjang\n2. Klik Bayar",
   expected: "Halaman pembayaran terbuka",
@@ -626,6 +632,30 @@ export function createContractStates(db: Db): ContractStates {
       await db.update(projects).set({ crowdReportSeq: 10 }).where(eq(projects.id, project.id));
     },
 
+    "kode device ABCD-2345 menunggu persetujuan": async () => {
+      await db.insert(deviceCodes).values({
+        deviceCodeHash: hashToken(PACT_DEVICE_CODE),
+        userCode: USER_CODE,
+        clientName: "TestPulse Desktop · Windows",
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+      });
+    },
+
+    "budi punya token desktop aktif Laptop kantor": async () => {
+      await ensureUser(BUDI);
+      await db
+        .insert(desktopTokens)
+        .values({ id: DESKTOP_TOKEN_ID, userId: BUDI.id, tokenHash: hashToken("tpd_pact-web-token"), name: "Laptop kantor", createdAt: new Date("2026-01-01T00:00:00.000Z") })
+        .onConflictDoNothing();
+    },
+
+    "budi sudah punya 10 token desktop aktif": async () => {
+      await ensureUser(BUDI);
+      await db.insert(desktopTokens).values(
+        Array.from({ length: 10 }, (_, i) => ({ userId: BUDI.id, tokenHash: hashToken(`tpd_pact-limit-${i}`), name: `Desktop ${i + 1}` })),
+      );
+    },
+
     "pembuat pact-project menulis komentar pada CR-1": async () => {
       const project = await crowdProject();
       await db
@@ -643,7 +673,7 @@ export function createContractStates(db: Db): ContractStates {
 
   const beforeEach = async () => {
     sessionToken = null;
-    await db.execute(sql`truncate table ${invitations}, ${memberships}, ${sessions}, ${projects}, ${users} cascade`);
+    await db.execute(sql`truncate table ${invitations}, ${memberships}, ${sessions}, ${projects}, ${deviceCodes}, ${users} cascade`);
   };
 
   const requestFilter: RequestFilter = (req, _res, next) => {

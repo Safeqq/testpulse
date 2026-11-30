@@ -110,13 +110,14 @@ function Header() {
                 </NavLink>
               </nav>
               <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className="min-w-0 flex-1 truncate text-sm font-medium text-foreground md:max-w-[16rem] md:flex-none"
+                <Link
+                  to="/account"
+                  className="min-w-0 flex-1 truncate rounded-sm text-sm font-medium text-foreground no-underline hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden md:max-w-[16rem] md:flex-none"
                   data-testid="current-user"
-                  title={user.name}
+                  title={`${user.name} · Akun`}
                 >
                   {user.name}
-                </span>
+                </Link>
                 <Button type="button" variant="outline" size="sm" data-testid="logout" onClick={handleLogout}>
                   Keluar
                 </Button>

@@ -44,6 +44,9 @@ export const TINI_ID = "1a1a1a1a-1a1a-4a1a-8a1a-1a1a1a1a1a1a";
 export const CROWD_REPORT_ID = "1b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b";
 export const CROWD_COMMENT_ID = "1d1d1d1d-1d1d-4d1d-8d1d-1d1d1d1d1d1d";
 export const TEAM_COMMENT_ID = "1f1f1f1f-1f1f-4f1f-8f1f-1f1f1f1f1f1f";
+// Aplikasi desktop (Tahap 6): kode device dan token desktop tetap; UUID v4 sah.
+export const USER_CODE = "ABCD-2345";
+export const DESKTOP_TOKEN_ID = "21212121-2121-4121-8121-212121212121";
 export const BRANCH = "main";
 export const INVITE_TOKEN = "pact-invite-token";
 export const EXPIRED_INVITE_TOKEN = "pact-expired-token";
@@ -93,6 +96,12 @@ export const STATE = {
   tiniAtLimit: "Tini punya 10 laporan menunggu triase di cycle CY-1 pact-project",
   /** Tahap 5: komentar tim (TEAM_COMMENT_ID) oleh pembuat project pada CR-1; dipakai bersama `crowdSeeded`. */
   teamComment: "pembuat pact-project menulis komentar pada CR-1",
+  /** Tahap 6: kode device USER_CODE menunggu persetujuan (klien "TestPulse Desktop · Windows"). */
+  deviceCodePending: "kode device ABCD-2345 menunggu persetujuan",
+  /** Tahap 6: Budi punya satu token desktop aktif (DESKTOP_TOKEN_ID, "Laptop kantor"). */
+  desktopTokenActive: "budi punya token desktop aktif Laptop kantor",
+  /** Tahap 6: Budi sudah punya 10 token desktop aktif. */
+  desktopTokenLimit: "budi sudah punya 10 token desktop aktif",
 } as const;
 
 const { like, uuid, regex, iso8601DateTimeWithMillis } = MatchersV3;

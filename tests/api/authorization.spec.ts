@@ -9,6 +9,8 @@ import {
   ACTORS,
   DEFAULT_ERROR_CODE,
   MATRIX,
+  DESKTOP_ACTORS,
+  DESKTOP_MATRIX,
   PUBLIC_ACTORS,
   PUBLIC_MATRIX,
   type Actor,
@@ -19,9 +21,10 @@ import {
 
 /**
  * Menyiapkan project segar dan aktor; `admin` adalah pembuat project (admin satu-satunya).
- * Dengan `bearer`, aktornya anonim yang membawa token CI sah milik project itu (token harus diabaikan di luar upload).
+ * Dengan `bearer`, aktornya anonim yang membawa token sah milik pemilik project: token CI project itu (`"ci"`, harus
+ * diabaikan di luar upload) atau token desktop pemiliknya (`"desktop"`, Tahap 6: harus diabaikan di luar `/desktop/*`).
  */
-async function setup(api: TestApi, actor: Actor, visibility: Visibility, bearer = false): Promise<MatrixContext> {
+async function setup(api: TestApi, actor: Actor, visibility: Visibility, bearer: false | "ci" | "desktop" = false): Promise<MatrixContext> {
   const owner = await api.register();
   const project = await api.createProject(owner);
   if (visibility === "public") await api.setVisibility(owner, project.slug, "public");
@@ -33,7 +36,13 @@ async function setup(api: TestApi, actor: Actor, visibility: Visibility, bearer 
   let actorId = owner.user.id;
   switch (actor) {
     case "anonymous":
-      http = await api.anonymous(bearer ? { authorization: `Bearer ${(await ciToken()).token}` } : undefined);
+      http = await api.anonymous(
+        bearer === "ci"
+          ? { authorization: `Bearer ${(await ciToken()).token}` }
+          : bearer === "desktop"
+            ? { authorization: `Bearer ${(await api.connectDesktop(owner)).token}` }
+            : undefined,
+      );
       actorId = randomUUID();
       break;
     case "nonMemberPrivate":
@@ -180,10 +189,54 @@ test.describe("Token CI di luar endpoint upload (spec §7.1)", () => {
     for (const visibility of ["private", "public"] as const) {
       const status = visibility === "public" ? (row.anonymousOnPublic ?? row.expected.anonymous) : row.expected.anonymous;
       test(`${row.name} dengan token CI sah (project ${visibility}) diperlakukan anonim → ${status}`, async ({ api }) => {
-        const ctx = await setup(api, "anonymous", visibility, true);
+        const ctx = await setup(api, "anonymous", visibility, "ci");
         const res = await row.request(ctx);
         if (status >= 400) {
           await expectApiError(res, status, DEFAULT_ERROR_CODE[status]!);
+        } else {
+          expect(res.status(), await res.text()).toBe(status);
+        }
+      });
+    }
+  }
+});
+
+// Review Focus 3 Tahap 6: token desktop pemilik project tidak membuka apa pun di endpoint lama, termasuk baca publik.
+test.describe("Token desktop di luar endpoint desktop (spec Tahap 6 §4)", () => {
+  for (const row of MATRIX.filter((r) => r.bearerIgnored !== false)) {
+    for (const visibility of ["private", "public"] as const) {
+      const status = visibility === "public" ? (row.anonymousOnPublic ?? row.expected.anonymous) : row.expected.anonymous;
+      test(`${row.name} dengan token desktop pemilik (project ${visibility}) diperlakukan anonim → ${status}`, async ({ api }) => {
+        const ctx = await setup(api, "anonymous", visibility, "desktop");
+        const res = await row.request(ctx);
+        if (status >= 400) {
+          await expectApiError(res, status, DEFAULT_ERROR_CODE[status]!);
+        } else {
+          expect(res.status(), await res.text()).toBe(status);
+        }
+      });
+    }
+  }
+});
+
+test.describe("Matriks otorisasi device login dan endpoint desktop (spec Tahap 6 §6.5)", () => {
+  for (const row of DESKTOP_MATRIX) {
+    for (const actor of DESKTOP_ACTORS) {
+      const status = row.expected[actor];
+      test(`${row.name} sebagai ${actor} → ${status}`, async ({ api }) => {
+        const owner = await api.register();
+        const project = await api.createProject(owner);
+        const desktop = await api.connectDesktop(owner);
+        const headers =
+          actor === "desktopToken"
+            ? { authorization: `Bearer ${desktop.token}` }
+            : actor === "ciToken"
+              ? { authorization: `Bearer ${(await api.createToken(owner, project.slug)).token}` }
+              : undefined;
+        const http = actor === "session" ? owner.request : await api.anonymous(headers);
+        const res = await row.request({ http, api, owner, desktopTokenId: desktop.tokenId });
+        if (status >= 400) {
+          await expectApiError(res, status, row.errorCode ?? DEFAULT_ERROR_CODE[status]!);
         } else {
           expect(res.status(), await res.text()).toBe(status);
         }

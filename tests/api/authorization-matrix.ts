@@ -1,5 +1,6 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import type { ErrorCode } from "@testpulse/shared";
+import type { TestApi, TestUser } from "../support/api-client.js";
 import { buildJUnit } from "../support/junit.js";
 
 /**
@@ -645,4 +646,70 @@ export const PUBLIC_MATRIX: PublicMatrixRow[] = [
       member: "REPORT_NOT_FOUND",
     },
   },
+];
+
+// --- Tahap 6: device login dan endpoint desktop (spec Tahap 6 §6.5) ---------------------------------------------
+
+/** Aktor endpoint desktop: anonim, sesi cookie pemilik, token desktop pemilik, dan token CI project pemilik. */
+export type DesktopActor = "anonymous" | "session" | "desktopToken" | "ciToken";
+
+export const DESKTOP_ACTORS: readonly DesktopActor[] = ["anonymous", "session", "desktopToken", "ciToken"];
+
+export interface DesktopMatrixContext {
+  http: APIRequestContext;
+  api: TestApi;
+  owner: TestUser;
+  /** Token desktop aktif milik `owner`. */
+  desktopTokenId: string;
+}
+
+export interface DesktopMatrixRow {
+  name: string;
+  request: (ctx: DesktopMatrixContext) => Promise<APIResponse>;
+  expected: Record<DesktopActor, number>;
+  /** Kode error untuk status ≥ 400 bila menyimpang dari bawaan status. */
+  errorCode?: ErrorCode;
+}
+
+const V1 = "/api/v1";
+const sessionOnly = (status: number): Record<DesktopActor, number> => ({ anonymous: 401, session: status, desktopToken: 401, ciToken: 401 });
+const desktopOnly = (status: number): Record<DesktopActor, number> => ({ anonymous: 401, session: 401, desktopToken: status, ciToken: 401 });
+
+export const DESKTOP_MATRIX: DesktopMatrixRow[] = [
+  {
+    name: "POST devices/codes",
+    request: ({ http }) => http.post(`${V1}/devices/codes`, { data: { clientName: "Matriks" } }),
+    expected: { anonymous: 201, session: 201, desktopToken: 201, ciToken: 201 },
+  },
+  {
+    name: "POST devices/token (kode tidak dikenal)",
+    request: ({ http }) => http.post(`${V1}/devices/token`, { data: { deviceCode: "tidak-dikenal" } }),
+    expected: { anonymous: 400, session: 400, desktopToken: 400, ciToken: 400 },
+    errorCode: "EXPIRED_TOKEN",
+  },
+  {
+    name: "GET devices/codes/:userCode",
+    request: async ({ http, api }) => http.get(`${V1}/devices/codes/${(await api.createDeviceCode()).userCode}`),
+    expected: sessionOnly(200),
+  },
+  {
+    name: "POST devices/codes/:userCode/approve",
+    request: async ({ http, api }) => http.post(`${V1}/devices/codes/${(await api.createDeviceCode()).userCode}/approve`),
+    expected: sessionOnly(200),
+  },
+  {
+    name: "POST devices/codes/:userCode/deny",
+    request: async ({ http, api }) => http.post(`${V1}/devices/codes/${(await api.createDeviceCode()).userCode}/deny`),
+    expected: sessionOnly(204),
+  },
+  { name: "GET me/desktop-tokens", request: ({ http }) => http.get(`${V1}/me/desktop-tokens`), expected: sessionOnly(200) },
+  {
+    name: "DELETE me/desktop-tokens/:id",
+    request: ({ http, desktopTokenId }) => http.delete(`${V1}/me/desktop-tokens/${desktopTokenId}`),
+    expected: sessionOnly(204),
+  },
+  { name: "GET desktop/feed", request: ({ http }) => http.get(`${V1}/desktop/feed`), expected: desktopOnly(200) },
+  { name: "GET desktop/summary", request: ({ http }) => http.get(`${V1}/desktop/summary`), expected: desktopOnly(200) },
+  { name: "GET desktop/projects", request: ({ http }) => http.get(`${V1}/desktop/projects`), expected: desktopOnly(200) },
+  { name: "DELETE desktop/session", request: ({ http }) => http.delete(`${V1}/desktop/session`), expected: desktopOnly(204) },
 ];

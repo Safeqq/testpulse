@@ -16,6 +16,7 @@ import { caseRoutes } from "./modules/manual/cases.routes.js";
 import { crowdCycleRoutes } from "./modules/crowd/cycles.routes.js";
 import { crowdPublicRoutes } from "./modules/crowd/public.routes.js";
 import { deviceRoutes } from "./modules/devices/routes.js";
+import { desktopRoutes } from "./modules/notifications/routes.js";
 import { crowdReportRoutes } from "./modules/crowd/reports.routes.js";
 import { manualRunRoutes } from "./modules/manual/runs.routes.js";
 import { manualSummaryRoutes } from "./modules/manual/summary.routes.js";
@@ -115,6 +116,7 @@ export async function buildApp(config: AppConfig, opts: BuildAppOptions = {}): P
         ...(opts.crowdLeaderboardTtlMs !== undefined ? { leaderboardTtlMs: opts.crowdLeaderboardTtlMs } : {}),
       });
       await deviceRoutes(api, config);
+      await desktopRoutes(api, readOpts);
     },
     { prefix: "/api/v1" },
   );

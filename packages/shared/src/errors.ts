@@ -43,7 +43,14 @@ export type ErrorCode =
   | "PARTICIPANT_REMOVED"
   | "REPORT_NOT_FOUND"
   | "REPORT_CONFLICT"
-  | "INVALID_TRIAGE";
+  | "INVALID_TRIAGE"
+  | "AUTHORIZATION_PENDING"
+  | "SLOW_DOWN"
+  | "ACCESS_DENIED"
+  | "EXPIRED_TOKEN"
+  | "DEVICE_CODE_NOT_FOUND"
+  | "DESKTOP_TOKEN_LIMIT"
+  | "DESKTOP_TOKEN_NOT_FOUND";
 
 export interface ApiErrorBody {
   error: {

@@ -13,3 +13,4 @@ export * from "./schemas/manual.js";
 export * from "./manual-logic.js";
 export * from "./schemas/crowd.js";
 export * from "./markdown-safe.js";
+export * from "./schemas/desktop.js";

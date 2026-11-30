@@ -1,5 +1,6 @@
 import type { BugRefDto, BugStatus, IngestQuery, ResultStatus } from "@testpulse/shared";
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { lockBranch, recordRunEvents } from "../notifications/repository.js";
 import type { Db, Queryable } from "../../db/client.js";
 import { bugs, projects, runs, testCases, testResults } from "../../db/schema.js";
 import { touchToken } from "../tokens/auth.js";
@@ -69,6 +70,8 @@ export async function insertRun(
   const results = [...report.results].sort(compareIdentity);
 
   return db.transaction(async (tx) => {
+    // Tahap 6: upload ke branch yang sama diserialkan, sehingga transisi status branch konsisten dengan urutan commit.
+    await lockBranch(tx, projectId, query.branch);
     const [run] = await tx
       .insert(runs)
       .values({
@@ -81,6 +84,8 @@ export async function insertRun(
         durationMs: report.durationMs,
         ...totals,
         tokenId,
+        // Waktu setelah kunci branch diperoleh: urutan created_at per branch = urutan commit (bukan awal transaksi).
+        createdAt: sql`statement_timestamp()`,
       })
       .returning({ id: runs.id });
     if (!run) throw new Error("insert run tidak mengembalikan baris");
@@ -117,6 +122,15 @@ export async function insertRun(
         }),
       );
     }
+
+    await recordRunEvents(tx, {
+      projectId,
+      branch: query.branch,
+      runId: run.id,
+      runName: query.name ?? null,
+      version: query.version ?? null,
+      totals: { failed: totals.failed, total: totals.total },
+    });
 
     await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for("no key update");
     const beyondRetention = tx

@@ -13,6 +13,7 @@ import type {
 } from "@testpulse/shared";
 import { and, asc, count, desc, eq, gt, ne, sql, type SQL } from "drizzle-orm";
 import { alias, type PgUpdateSetSource } from "drizzle-orm/pg-core";
+import { recordCrowdReportEvent } from "../notifications/repository.js";
 import type { Db, Queryable } from "../../db/client.js";
 import {
   bugs,
@@ -340,6 +341,14 @@ export async function submitReport(
       .returning({ id: crowdReports.id });
     await writeLinks(tx, report!.id, body.links ?? []);
     await tx.insert(crowdReportEvents).values({ reportId: report!.id, actorId: userId, fromStatus: null, toStatus: "submitted" });
+    await recordCrowdReportEvent(tx, {
+      projectId: cycle.projectId,
+      crowdReportId: report!.id,
+      number: seq!.n,
+      title: body.title,
+      cycleNumber: cycle.number,
+      cycleTitle: cycle.title,
+    });
     return loadCrowdReportDto(tx, report!.id);
   });
 }

@@ -33,6 +33,8 @@ import type {
   TeamCycleDto,
   TriageBody,
   UpdateCycleBody,
+  DeviceCodeDto,
+  DeviceTokenDto,
 } from "@testpulse/shared";
 import { newProjectData, newUserData } from "./data.js";
 
@@ -273,6 +275,37 @@ export class TestApi {
       );
     }
     return member;
+  }
+
+  /** Desktop meminta kode device (anonim). */
+  async createDeviceCode(clientName = "TestPulse Desktop · Test"): Promise<DeviceCodeDto> {
+    return expectStatus<DeviceCodeDto>(
+      await (await this.anonymous()).post(`${API}/devices/codes`, { data: { clientName } }),
+      201,
+      "createDeviceCode",
+    );
+  }
+
+  /** Pengguna menyetujui kode device dari web. */
+  async approveDeviceCode(user: TestUser, userCode: string): Promise<void> {
+    await expectStatus(await user.request.post(`${API}/devices/codes/${encodeURIComponent(userCode)}/approve`), 200, "approveDeviceCode");
+  }
+
+  /** Desktop menukar device code; mengembalikan respons mentah (bisa 400 AUTHORIZATION_PENDING dan sejenisnya). */
+  async exchangeDeviceCode(deviceCode: string): Promise<APIResponse> {
+    return (await this.anonymous()).post(`${API}/devices/token`, { data: { deviceCode } });
+  }
+
+  /** Menghubungkan aplikasi desktop untuk `user` lewat device login; kode yang disetujui langsung ditukar. */
+  async connectDesktop(user: TestUser, clientName?: string): Promise<{ token: string; tokenId: string }> {
+    const code = await this.createDeviceCode(clientName);
+    await this.approveDeviceCode(user, code.userCode);
+    const issued = await expectStatus<DeviceTokenDto>(await this.exchangeDeviceCode(code.deviceCode), 200, "exchangeDeviceCode");
+    return { token: issued.token, tokenId: issued.tokenId };
+  }
+
+  async revokeDesktopToken(user: TestUser, tokenId: string): Promise<void> {
+    await expectStatus(await user.request.delete(`${API}/me/desktop-tokens/${tokenId}`), 204, "revokeDesktopToken");
   }
 
   async dispose(): Promise<void> {

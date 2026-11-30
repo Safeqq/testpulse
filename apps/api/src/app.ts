@@ -15,6 +15,7 @@ import { invitationRoutes } from "./modules/invitations/routes.js";
 import { caseRoutes } from "./modules/manual/cases.routes.js";
 import { crowdCycleRoutes } from "./modules/crowd/cycles.routes.js";
 import { crowdPublicRoutes } from "./modules/crowd/public.routes.js";
+import { deviceRoutes } from "./modules/devices/routes.js";
 import { crowdReportRoutes } from "./modules/crowd/reports.routes.js";
 import { manualRunRoutes } from "./modules/manual/runs.routes.js";
 import { manualSummaryRoutes } from "./modules/manual/summary.routes.js";
@@ -29,6 +30,8 @@ import { tokenRoutes } from "./modules/tokens/routes.js";
 declare module "fastify" {
   interface FastifyInstance {
     db: Db;
+    /** Jam app (dapat diganti di test lewat `BuildAppOptions.now`); dipakai device login Tahap 6. */
+    now: () => Date;
   }
 }
 
@@ -43,6 +46,8 @@ export interface BuildAppOptions {
   readStatementTimeoutMs?: number;
   /** TTL cache leaderboard global crowdtesting (ms); default 30 detik (test memakai 0). */
   crowdLeaderboardTtlMs?: number;
+  /** Sumber waktu untuk device login (test memajukan jam untuk kedaluwarsa dan SLOW_DOWN); default `new Date()`. */
+  now?: () => Date;
 }
 
 export async function buildApp(config: AppConfig, opts: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -73,6 +78,7 @@ export async function buildApp(config: AppConfig, opts: BuildAppOptions = {}): P
   // Batas laju dipasang per rute lewat `config.rateLimit`; kunci: IP klien, lihat http/client-ip.ts (Ruling R11).
   await app.register(rateLimit, { global: false, keyGenerator: rateLimitKey(config) });
   app.decorateRequest("user", null);
+  app.decorate("now", opts.now ?? (() => new Date()));
 
   app.get("/api/health", async (_request, reply) => {
     try {
@@ -108,6 +114,7 @@ export async function buildApp(config: AppConfig, opts: BuildAppOptions = {}): P
         ...readOpts,
         ...(opts.crowdLeaderboardTtlMs !== undefined ? { leaderboardTtlMs: opts.crowdLeaderboardTtlMs } : {}),
       });
+      await deviceRoutes(api, config);
     },
     { prefix: "/api/v1" },
   );

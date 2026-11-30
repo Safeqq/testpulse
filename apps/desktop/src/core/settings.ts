@@ -13,7 +13,7 @@ function isAllowedBaseUrl(value: string): boolean {
 }
 
 /** baseUrl wajib https, kecuali localhost dan 127.0.0.1 (spec §8.2); disimpan sebagai origin. */
-const baseUrlSchema = z
+export const baseUrlSchema = z
   .string()
   .refine(isAllowedBaseUrl)
   .transform((value) => new URL(value).origin);

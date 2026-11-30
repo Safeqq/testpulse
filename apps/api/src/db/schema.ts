@@ -677,3 +677,75 @@ export const crowdReportComments = pgTable(
   },
   (t) => [index("crowd_report_comments_report_created_idx").on(t.reportId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tahap 6: aplikasi desktop (spec 2026-11-30 §7). Device login, token desktop, dan feed kejadian notifikasi.
+// ---------------------------------------------------------------------------------------------------------------
+
+export const deviceCodes = pgTable(
+  "device_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Hanya hash SHA-256 dari device code yang disimpan; kode mentah hanya diketahui aplikasi desktop.
+    deviceCodeHash: text("device_code_hash").notNull().unique(),
+    userCode: text("user_code").notNull(),
+    clientName: text("client_name").notNull(),
+    status: text("status").$type<"pending" | "approved" | "denied" | "consumed">().notNull().default("pending"),
+    // Pengguna yang menyetujui atau menolak (null selama masih menunggu).
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    lastPolledAt: timestamp("last_polled_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Kode pengguna hanya perlu unik di antara kode yang masih bisa dipakai.
+    uniqueIndex("device_codes_active_user_code_unique")
+      .on(t.userCode)
+      .where(sql`${t.status} in ('pending', 'approved')`),
+    index("device_codes_created_idx").on(t.createdAt),
+    check("device_codes_status_check", sql`${t.status} in ('pending', 'approved', 'denied', 'consumed')`),
+  ],
+);
+
+export const desktopTokens = pgTable(
+  "desktop_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // SHA-256 dari token `tpd_...`; token mentah hanya diberikan sekali ke aplikasi desktop.
+    tokenHash: text("token_hash").notNull().unique(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("desktop_tokens_user_active_idx").on(t.userId).where(sql`${t.revokedAt} is null`)],
+);
+
+export const notificationEvents = pgTable(
+  "notification_events",
+  {
+    // bigserial: dasar cursor feed (urutan tulis).
+    id: bigserial("id", { mode: "bigint" }).primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"run_failed" | "run_recovered" | "flaky_new" | "crowd_report_submitted">().notNull(),
+    branch: text("branch"),
+    runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+    crowdReportId: uuid("crowd_report_id").references(() => crowdReports.id, { onDelete: "set null" }),
+    // Ringkasan kecil (judul, jumlah); bentuknya divalidasi schema shared saat dibaca.
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notification_events_project_id_idx").on(t.projectId, t.id),
+    index("notification_events_created_idx").on(t.createdAt),
+    check(
+      "notification_events_kind_check",
+      sql`${t.kind} in ('run_failed', 'run_recovered', 'flaky_new', 'crowd_report_submitted')`,
+    ),
+  ],
+);

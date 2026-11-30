@@ -12,11 +12,14 @@ export default tseslint.config(
       // StrykerJS: reports and sandbox copies of the sources.
       "**/reports/**",
       "**/.stryker-tmp/**",
+      // electron-vite dan electron-builder (aplikasi desktop).
+      "apps/desktop/out/**",
+      "apps/desktop/release/**",
     ],
   },
   ...tseslint.configs.recommended,
   {
-    files: ["apps/web/**/*.{ts,tsx}"],
+    files: ["apps/web/**/*.{ts,tsx}", "apps/desktop/src/renderer/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },

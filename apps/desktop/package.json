@@ -1,0 +1,41 @@
+{
+  "name": "@testpulse/desktop",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "TestPulse Desktop: companion di system tray (notifikasi CI gagal/pulih, test flaky baru, laporan crowd).",
+  "main": "out/main/index.js",
+  "author": "TestPulse",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "pack": "electron-vite build && electron-builder --dir",
+    "dist": "electron-vite build && electron-builder --publish never",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --project unit",
+    "test:contract": "vitest run --project contract",
+    "test:mutation": "stryker run",
+    "lint": "eslint --max-warnings 0 ."
+  },
+  "devDependencies": {
+    "@pact-foundation/pact": "^17.1.4",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/typescript-checker": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@testpulse/shared": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "@vitest/coverage-v8": "^5.0.5",
+    "electron": "45.3.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "^5.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^6.0.3",
+    "vite": "^7.1.0",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

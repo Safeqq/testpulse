@@ -1,0 +1,26 @@
+# Installer TestPulse Desktop untuk GitHub Releases, tanpa code signing (spec Tahap 6 §2).
+appId: dev.testpulse.desktop
+productName: TestPulse Desktop
+directories:
+  output: release
+  buildResources: build
+# Hasil electron-vite sudah membundel semua dependensi; node_modules tidak ikut.
+files:
+  - out/**
+  - package.json
+npmRebuild: false
+artifactName: TestPulse-Desktop-${version}-${os}-${arch}.${ext}
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  # Tanpa signing: pengguna membuka lewat klik kanan → Open (README menjelaskannya).
+  identity: null
+linux:
+  target: AppImage
+  category: Development
+publish: null

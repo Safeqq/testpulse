@@ -19,3 +19,7 @@ perf-results/
 
 reports/
 .stryker-tmp/
+
+# Aplikasi desktop: hasil electron-vite dan installer electron-builder.
+apps/desktop/out/
+apps/desktop/release/

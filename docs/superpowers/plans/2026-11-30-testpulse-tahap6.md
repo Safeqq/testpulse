@@ -182,13 +182,13 @@
   - `generateDesktopToken(): string`, which is `"tpd_" + generateToken()`.
   - `authenticateDesktopToken(db: Db, authorization: string | undefined): Promise<{ tokenId: string; user: { id: string; name: string } } | null>`. It also touches `lastUsedAt` when that is null or older than 60 s.
   - `requireDesktopToken`: a Fastify preHandler that sets `req.desktop = { tokenId, user }` or throws `401 UNAUTHENTICATED`. Session cookies are ignored here.
-- **Produces, test client (`TestApi`):** `createDeviceCode(clientName?)`, `approveDeviceCode(user, userCode)`, `exchangeDeviceCode(deviceCode)`, `connectDesktop(user): Promise<{ token: string; tokenId: string }>` (create, approve, then exchange after 5 s using an injected clock skip, see Step 3), and `revokeDesktopToken(user, id)`.
+- **Produces, test client (`TestApi`):** `createDeviceCode(clientName?)`, `approveDeviceCode(user, userCode)`, `exchangeDeviceCode(deviceCode)`, `connectDesktop(user): Promise<{ token: string; tokenId: string }>` (create, approve, exchange immediately: an approved code is issued before any slow-down check), and `revokeDesktopToken(user, id)`.
 - **Approval storage:** the approval attempt counter lives in an in-process LRU keyed by user id with a 1-hour window, reusing `modules/results/lru-cache.ts`.
 
 - [ ] **Step 1: Write failing tests:**
   - **`token-auth.test.ts`:** pattern accept/reject; `generateDesktopToken` matches the pattern; `parseBearer` reuse.
   - **`devices.int.test.ts`:**
-    - **Happy path:** create, lookup, approve, then exchange → token. The token works on `GET /desktop/session-check` (a temporary internal route is NOT allowed; use `DELETE /desktop/session`, which Task 7 adds). In this task, assert the token row exists with `tokenHash = sha256(token)` and that the raw token never appears in the DB.
+    - **Happy path:** create, lookup, approve, then exchange → token. Assert the token row exists with `tokenHash = sha256(token)` and that the raw token never appears in any column. Calling a desktop endpoint with the token is covered in Task 7.
     - **Pending and slow_down:** exchange before approval → `AUTHORIZATION_PENDING`. Two polls 1 s apart (clock injected through `buildApp` option `now?: () => Date`, added here) → `SLOW_DOWN`.
     - **Denied:** deny → exchange gives `ACCESS_DENIED`.
     - **Expired:** at the TTL → lookup `404`, and exchange gives `EXPIRED_TOKEN`.
@@ -244,7 +244,7 @@
 - **Consumes:** Task 5.
 - **Produces:**
   - `recordRunEvents(tx, input: { projectId; branch; runId; runName: string | null; version: string | null; totals: { failed: number; total: number } }, now: Date): Promise<void>`. It:
-    1. takes `pg_advisory_xact_lock(hashtextextended('ingest:' || projectId || ':' || branch, 0))`;
+    1. (the caller already holds `lockBranch(tx, projectId, branch)`, which takes `pg_advisory_xact_lock(hashtextextended('ingest:' || projectId || ':' || branch, 0))`);
     2. reads the previous run on the branch (`created_at, id` desc, excluding `runId`);
     3. inserts the transition event;
     4. computes `flaky_new` from this run's `flakyInRun` results against `test_results` joined to `runs` on the same project and branch in `[now - 30d, run created_at)`;
@@ -252,7 +252,7 @@
   - `recordCrowdReportEvent(tx, input: { projectId; crowdReportId; number; title; cycleNumber; cycleTitle }, now: Date): Promise<void>`, which also purges.
   - `purgeOldEvents(tx, projectId, now): Promise<void>`
 - **Call sites:**
-  - `insertRun` calls `recordRunEvents` after inserting the results and before the project `FOR NO KEY UPDATE`. The advisory lock is taken first inside `recordRunEvents`, so lock it at the very start of the transaction: move the lock call to the top of `insertRun` through an exported `lockBranch(tx, projectId, branch)`.
+  - `insertRun` calls the exported `lockBranch(tx, projectId, branch): Promise<void>` as its first statement, and calls `recordRunEvents` after inserting the results and before the project `FOR NO KEY UPDATE`.
   - `submitReport` calls `recordCrowdReportEvent` before commit.
 
 - [ ] **Step 1: Write failing tests** in `notification-events.int.test.ts`:
@@ -405,7 +405,7 @@
     - run kinds: "<n> kejadian CI · <project>";
     - flaky: "<n> test flaky baru · <project>";
     - crowd: "<n> laporan crowd baru · <project>".
-  - Each notification's `path` is the project dashboard `/p/<slug>`.
+  - A single notification keeps the event's `path`; an aggregated one uses the project dashboard `/p/<slug>`.
 - **Produces, `tray-state.ts`:** `trayModel(input: { status: "signed_out" | "connected" | "offline"; summary: DesktopSummary | null; watched: (slug) => boolean; paused: boolean }): { icon: "grey" | "green" | "red"; badge: boolean; tooltip: string; items: Array<{ label: string; path: string }> }`. The label format follows spec §8.2, for example `● Toko Demo · main: gagal 3 test · 2 flaky · 1 laporan`.
 - **Produces, `device-login.ts`:** `interpretTokenResponse(status: number, body: unknown): { type: "pending" } | { type: "slow_down" } | { type: "denied" } | { type: "expired" } | { type: "success"; token: string; user: { id; name } } | { type: "error"; message: string }`.
 
@@ -521,7 +521,7 @@
   - **`security.spec.ts`:**
     - `webPreferences` are read from the main process through `electronApp.evaluate`.
     - `window.open` and navigation to `https://example.com` are blocked.
-    - Review Focus 5: an event whose path is `//evil.test` (inserted directly into `notification_events` through `TestApi` plus SQL is not available, so use a crowd report whose title is benign and assert on `resolveWebUrl` through the IPC `app:openWeb` with `//evil.test`) → `opened` is empty.
+    - Review Focus 5: calling the preload API for `app:openWeb` from the window (`window.evaluate`) with `//evil.test`, `https://evil.test/x` and `javascript:alert(1)` leaves `opened` empty.
     - The renderer has no CSP violations, with the CSP guard attached to the window.
     - axe finds no serious issues in both themes.
 - [ ] **Step 2: Run** `pnpm --filter @testpulse/desktop build`, then from `tests/`:

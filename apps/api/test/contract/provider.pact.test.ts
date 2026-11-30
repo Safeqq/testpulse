@@ -11,7 +11,7 @@ import { createContractStates, type ContractStates } from "./states.js";
 
 const PACTS_DIR = path.resolve(import.meta.dirname, "../../../../pacts");
 /** Consumer: web (cookie sesi) dan reporter CLI (Bearer token CI, endpoint upload). */
-const CONSUMERS = ["testpulse-web", "testpulse-reporter"] as const;
+const CONSUMERS = ["testpulse-web", "testpulse-reporter", "testpulse-desktop"] as const;
 
 describe("verifikasi kontrak provider (testpulse-api)", () => {
   let app: FastifyInstance;

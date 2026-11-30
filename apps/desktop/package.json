@@ -15,10 +15,12 @@
     "test:unit": "vitest run --project unit",
     "test:contract": "vitest run --project contract",
     "test:mutation": "stryker run",
-    "lint": "eslint --max-warnings 0 ."
+    "lint": "eslint --max-warnings 0 .",
+    "test:smoke": "playwright test -c test/smoke/playwright.config.ts"
   },
   "devDependencies": {
     "@pact-foundation/pact": "^17.1.4",
+    "@playwright/test": "^1.55.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",

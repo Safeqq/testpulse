@@ -20,6 +20,7 @@ export default defineConfig({
           name: "contract",
           environment: "node",
           include: ["test/contract/**/*.pact.test.ts"],
+          globalSetup: ["test/contract/setup/global-setup.ts"],
           fileParallelism: false,
           testTimeout: 30000,
         },

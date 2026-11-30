@@ -24,6 +24,7 @@ import {
   manualRunCases,
   manualRuns,
   memberships,
+  notificationEvents,
   projectTokens,
   projects,
   runs,
@@ -73,6 +74,8 @@ const TEAM_COMMENT_ID = "1f1f1f1f-1f1f-4f1f-8f1f-1f1f1f1f1f1f";
 const USER_CODE = "ABCD-2345";
 const PACT_DEVICE_CODE = "pact-device-code";
 const DESKTOP_TOKEN_ID = "21212121-2121-4121-8121-212121212121";
+// Token desktop consumer desktop (apps/desktop/test/contract/pact.ts): `tpd_` + 43 karakter base64url.
+const PACT_DESKTOP_TOKEN = "tpd_pact-desktop-token-for-contract-tests-A1B2C";
 const CROWD_REPORT_FIELDS = {
   steps: "1. Buka keranjang\n2. Klik Bayar",
   expected: "Halaman pembayaran terbuka",
@@ -639,6 +642,70 @@ export function createContractStates(db: Db): ContractStates {
         clientName: "TestPulse Desktop · Windows",
         expiresAt: new Date(Date.now() + 10 * 60_000),
       });
+    },
+
+    "kode device ABCD-2345 menunggu persetujuan dan baru saja di-poll": async () => {
+      await db.insert(deviceCodes).values({
+        deviceCodeHash: hashToken(PACT_DEVICE_CODE),
+        userCode: USER_CODE,
+        clientName: "TestPulse Desktop · Windows",
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+        lastPolledAt: new Date(),
+      });
+    },
+
+    "kode device ABCD-2345 ditolak budi": async () => {
+      await ensureUser(BUDI);
+      await db.insert(deviceCodes).values({
+        deviceCodeHash: hashToken(PACT_DEVICE_CODE),
+        userCode: USER_CODE,
+        clientName: "TestPulse Desktop · Windows",
+        status: "denied",
+        userId: BUDI.id,
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+      });
+    },
+
+    "kode device ABCD-2345 disetujui budi": async () => {
+      await ensureUser(BUDI);
+      await db.insert(deviceCodes).values({
+        deviceCodeHash: hashToken(PACT_DEVICE_CODE),
+        userCode: USER_CODE,
+        clientName: "TestPulse Desktop · Windows",
+        status: "approved",
+        userId: BUDI.id,
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+      });
+    },
+
+    "budi admin pact-project dan punya token desktop pact-desktop-token": async () => {
+      await ensureUser(BUDI);
+      const project = await ensureProject(PROJECT_SLUG, "Pact Project", "private", BUDI);
+      await ensureMembership(project.id, BUDI.id, "admin");
+      await db
+        .insert(desktopTokens)
+        .values({ userId: BUDI.id, tokenHash: hashToken(PACT_DESKTOP_TOKEN), name: "TestPulse Desktop · Windows" })
+        .onConflictDoNothing();
+    },
+
+    "pact-project punya kejadian run gagal di main dan laporan crowd CR-1": async () => {
+      const project = await crowdProject();
+      await ensureRun(project);
+      await db.insert(notificationEvents).values([
+        {
+          projectId: project.id,
+          kind: "run_failed",
+          branch: "main",
+          runId: RUN_ID,
+          payload: { runName: "CI #12", failed: 1, total: 2, version: "1.0.0" },
+        },
+        {
+          projectId: project.id,
+          kind: "crowd_report_submitted",
+          crowdReportId: CROWD_REPORT_ID,
+          payload: { number: 1, title: "Tombol bayar error", cycleNumber: 1, cycleTitle: "Uji rilis" },
+        },
+      ]);
     },
 
     "budi punya token desktop aktif Laptop kantor": async () => {

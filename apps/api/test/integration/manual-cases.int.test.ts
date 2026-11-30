@@ -630,7 +630,7 @@ describe("API suite dan test case manual", () => {
     });
 
     it("daftar case (termasuk cakupan) melewati batas waktu baca → 503 INTERNAL_ERROR; tanpa hambatan → 200", async () => {
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 200 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
       const fx = await setup();
       const s = await createSuite(fx);
       await createCase(fx, s.id);

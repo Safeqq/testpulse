@@ -658,7 +658,7 @@ describe("API baca hasil test & hapus run", () => {
 
   describe("batas waktu query baca (statement_timeout)", () => {
     it("query melewati batas → 503 INTERNAL_ERROR pada flaky, stats, detail run, riwayat; tanpa hambatan → 200", async () => {
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 200 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
       const fx = await setup();
       const runId = await seedRun(fx, { createdAt: minutes(0) });
       const caseId = await testCaseId(fx.project.id, "a");

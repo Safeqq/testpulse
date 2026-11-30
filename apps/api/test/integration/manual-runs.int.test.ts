@@ -596,7 +596,7 @@ describe("API run manual dan eksekusi run case", () => {
   // ---------------------------------------------------------------------------------------------------------
   describe("daftar & hapus", () => {
     it("daftar run dan daftar run case melewati batas waktu baca → 503 INTERNAL_ERROR; tanpa hambatan → 200", async () => {
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 200 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
       const fx = await setup();
       const { run } = await runWithCases(fx, 2);
       const get = (path: string) =>

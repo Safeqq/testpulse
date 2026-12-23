@@ -9,11 +9,11 @@ import {
 } from "@testpulse/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
-import pg from "pg";
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { caseSuites, manualCaseLabels, manualCases, projects, testCases } from "../../src/db/schema.js";
 import { addMember, createProject, createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
+import { LOCKED_READ_TIMEOUT_MS, withTableLocks } from "./table-locks.js";
 
 describe("API suite dan test case manual", () => {
   let app: FastifyInstance;
@@ -630,7 +630,7 @@ describe("API suite dan test case manual", () => {
     });
 
     it("daftar case (termasuk cakupan) melewati batas waktu baca → 503 INTERNAL_ERROR; tanpa hambatan → 200", async () => {
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: LOCKED_READ_TIMEOUT_MS });
       const fx = await setup();
       const s = await createSuite(fx);
       await createCase(fx, s.id);
@@ -638,21 +638,16 @@ describe("API suite dan test case manual", () => {
         slowApp.inject({ method: "GET", url: `/api/v1/projects/${fx.project.slug}/cases`, headers: { cookie: fx.tester.cookie } });
 
       // Koneksi lain mengunci tabel `manual_cases` sehingga query daftar menunggu sampai statement_timeout membatalkannya.
-      const locker = new pg.Client({ connectionString: inject("databaseUrl") });
-      await locker.connect();
-      try {
-        await locker.query("begin");
-        await locker.query("lock table manual_cases in access exclusive mode");
-        const res = await get();
-        expect(res.statusCode).toBe(503);
-        expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
-      } finally {
-        await locker.query("rollback");
-        await locker.end();
-      }
-      const ok = await get();
-      expect(ok.statusCode, ok.body).toBe(200);
-      expect(casesPageDto.parse(ok.json()).items).toHaveLength(1);
+      await withTableLocks(async (whileLocked) => {
+        await whileLocked("manual_cases", async () => {
+          const res = await get();
+          expect(res.statusCode).toBe(503);
+          expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
+        });
+        const ok = await get();
+        expect(ok.statusCode, ok.body).toBe(200);
+        expect(casesPageDto.parse(ok.json()).items).toHaveLength(1);
+      });
       await slowApp.close();
     });
   });

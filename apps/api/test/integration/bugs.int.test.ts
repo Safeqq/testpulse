@@ -2,12 +2,12 @@ import { faker } from "@faker-js/faker";
 import { bugDto, bugsPageDto, createdTokenDto, type BugDto, type ProjectDto, type ResultStatus } from "@testpulse/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
-import pg from "pg";
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { bugEvents, bugs, projects, testCases } from "../../src/db/schema.js";
 import { insertRun } from "../../src/modules/results/repository.js";
 import { addMember, createProject, createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
+import { LOCKED_READ_TIMEOUT_MS, withTableLocks } from "./table-locks.js";
 
 const BASE_TIME = Date.parse("2026-10-01T00:00:00.000Z");
 
@@ -543,30 +543,23 @@ describe("API bug tracker", () => {
 
   describe("GET /bugs/:number — batas waktu query baca (statement_timeout)", () => {
     it("detail bug (termasuk testHint) melewati batas → 503 INTERNAL_ERROR; tanpa hambatan → 200; otorisasi tetap lebih dulu", async () => {
-      // 1 detik: kueri yang terkunci tetap dibatalkan, tetapi kueri tanpa hambatan di akhir test tidak ikut melewati batas
-      // di runner CI yang sibuk (200 ms sempat gagal di sana).
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: LOCKED_READ_TIMEOUT_MS });
       const fx = await setup();
       await createBug(fx);
       const url = `/api/v1/projects/${fx.project.slug}/bugs/1`;
       const get = (cookie?: string) => slowApp.inject({ method: "GET", url, headers: cookie ? { cookie } : {} });
 
       // Koneksi lain mengunci tabel `bugs` sehingga query detail menunggu sampai statement_timeout membatalkannya.
-      const locker = new pg.Client({ connectionString: inject("databaseUrl") });
-      await locker.connect();
-      try {
-        await locker.query("begin");
-        await locker.query("lock table bugs in access exclusive mode");
-        const res = await get(fx.tester.cookie);
-        expect(res.statusCode).toBe(503);
-        expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
-        // Akses project diputuskan sebelum query bug: non-anggota project privat tetap 404, bukan 503.
-        expectError(await get(), 404, "PROJECT_NOT_FOUND");
-      } finally {
-        await locker.query("rollback");
-        await locker.end();
-      }
-      expect((await get(fx.tester.cookie)).statusCode).toBe(200);
+      await withTableLocks(async (whileLocked) => {
+        await whileLocked("bugs", async () => {
+          const res = await get(fx.tester.cookie);
+          expect(res.statusCode).toBe(503);
+          expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
+          // Akses project diputuskan sebelum query bug: non-anggota project privat tetap 404, bukan 503.
+          expectError(await get(), 404, "PROJECT_NOT_FOUND");
+        });
+        expect((await get(fx.tester.cookie)).statusCode).toBe(200);
+      });
     });
   });
 

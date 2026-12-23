@@ -9,7 +9,7 @@ import {
   deviceTokenDto,
   type DeviceCodeDto,
 } from "@testpulse/shared";
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { beforeAll, describe, expect, it } from "vitest";
 import { deviceCodes, desktopTokens } from "../../src/db/schema.js";
@@ -17,8 +17,11 @@ import { expectError, expectNoEmail } from "./crowd-helpers.js";
 import { createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
 
 const API = "/api/v1";
-/** Jam yang bisa dimajukan test (opsi `now` di buildApp). */
-let clock = new Date("2026-11-30T10:00:00.000Z");
+/**
+ * Jam yang bisa dimajukan test (opsi `now` di buildApp). Mulai dari waktu sungguhan dan tidak pernah maju mendekati 24 jam:
+ * database dipakai bersama file lain, dan pembuatan kode di mana pun menghapus kode yang lebih tua dari 24 jam.
+ */
+let clock = new Date();
 const advance = (ms: number) => {
   clock = new Date(clock.getTime() + ms);
 };
@@ -171,10 +174,14 @@ describe("device login dan token desktop (spec Tahap 6 §3–4)", () => {
 
   it("kode lebih dari 24 jam dihapus saat kode baru dibuat", async () => {
     const old = await createCode();
-    advance(24 * 3_600_000 + 1);
+    const recent = await createCode();
+    const ageTo = (userCode: string, ms: number) =>
+      app.db.update(deviceCodes).set({ createdAt: new Date(clock.getTime() - ms) }).where(eq(deviceCodes.userCode, userCode));
+    await ageTo(old.userCode, 24 * 3_600_000 + 1);
+    await ageTo(recent.userCode, 23 * 3_600_000);
     await createCode();
-    const rows = await app.db.select().from(deviceCodes).where(sql`${deviceCodes.userCode} = ${old.userCode} and ${deviceCodes.createdAt} < ${new Date(clock.getTime() - 24 * 3_600_000)}`);
-    expect(rows).toHaveLength(0);
+    const rows = await app.db.select({ userCode: deviceCodes.userCode }).from(deviceCodes).where(inArray(deviceCodes.userCode, [old.userCode, recent.userCode]));
+    expect(rows).toEqual([{ userCode: recent.userCode }]);
   });
 
   it("daftar token: hanya milik sendiri yang aktif, terbaru dulu; cabut token orang lain → 404", async () => {

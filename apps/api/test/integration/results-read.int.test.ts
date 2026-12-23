@@ -12,14 +12,14 @@ import {
 } from "@testpulse/shared";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import pg from "pg";
-import { beforeAll, describe, expect, inject, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runs, testCases, testResults } from "../../src/db/schema.js";
 import { flakyScore, FLAKY_WINDOW } from "../../src/modules/results/domain/flaky.js";
 import type { ParsedResult } from "../../src/modules/results/domain/junit.js";
 import { insertRun } from "../../src/modules/results/repository.js";
 import { addMember, createProject, createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
+import { LOCKED_READ_TIMEOUT_MS, withTableLocks } from "./table-locks.js";
 
 const UNKNOWN_ID = "11111111-1111-4111-8111-111111111111";
 const BASE_TIME = Date.parse("2026-10-01T00:00:00.000Z");
@@ -658,7 +658,7 @@ describe("API baca hasil test & hapus run", () => {
 
   describe("batas waktu query baca (statement_timeout)", () => {
     it("query melewati batas → 503 INTERNAL_ERROR pada flaky, stats, detail run, riwayat; tanpa hambatan → 200", async () => {
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: LOCKED_READ_TIMEOUT_MS });
       const fx = await setup();
       const runId = await seedRun(fx, { createdAt: minutes(0) });
       const caseId = await testCaseId(fx.project.id, "a");
@@ -672,24 +672,19 @@ describe("API baca hasil test & hapus run", () => {
       const request = (url: string) => slowApp.inject({ method: "GET", url, headers: { cookie: fx.admin.cookie } });
 
       // Koneksi lain mengunci tabel `runs` sehingga query baca menunggu sampai statement_timeout membatalkannya.
-      const locker = new pg.Client({ connectionString: inject("databaseUrl") });
-      await locker.connect();
-      try {
-        await locker.query("begin");
-        await locker.query("lock table runs in access exclusive mode");
-        for (const url of urls) {
-          const res = await request(url);
-          expect({ url, status: res.statusCode }).toEqual({ url, status: 503 });
-          expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
-        }
-      } finally {
-        await locker.query("rollback");
-        await locker.end();
-      }
+      await withTableLocks(async (whileLocked) => {
+        await whileLocked("runs", async () => {
+          for (const url of urls) {
+            const res = await request(url);
+            expect({ url, status: res.statusCode }).toEqual({ url, status: 503 });
+            expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
+          }
+        });
 
-      for (const url of urls) {
-        expect({ url, status: (await request(url)).statusCode }).toEqual({ url, status: 200 });
-      }
+        for (const url of urls) {
+          expect({ url, status: (await request(url)).statusCode }).toEqual({ url, status: 200 });
+        }
+      });
     });
   });
 

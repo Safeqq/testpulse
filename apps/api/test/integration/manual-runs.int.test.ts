@@ -16,6 +16,7 @@ import pg from "pg";
 import { beforeAll, describe, expect, inject, it } from "vitest";
 import { manualCases, manualRunCases, manualRuns, projects } from "../../src/db/schema.js";
 import { addMember, createProject, createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
+import { LOCKED_READ_TIMEOUT_MS, withTableLocks } from "./table-locks.js";
 
 describe("API run manual dan eksekusi run case", () => {
   let app: FastifyInstance;
@@ -596,7 +597,7 @@ describe("API run manual dan eksekusi run case", () => {
   // ---------------------------------------------------------------------------------------------------------
   describe("daftar & hapus", () => {
     it("daftar run dan daftar run case melewati batas waktu baca → 503 INTERNAL_ERROR; tanpa hambatan → 200", async () => {
-      const slowApp = await createTestApp({}, { readStatementTimeoutMs: 1000 });
+      const slowApp = await createTestApp({}, { readStatementTimeoutMs: LOCKED_READ_TIMEOUT_MS });
       const fx = await setup();
       const { run } = await runWithCases(fx, 2);
       const get = (path: string) =>
@@ -608,30 +609,25 @@ describe("API run manual dan eksekusi run case", () => {
 
       // Koneksi lain mengunci tabel sehingga query daftar menunggu sampai statement_timeout membatalkannya. Run case:
       // tabel `manual_runs` dikunci, jadi pencarian run (dalam transaksi baca yang sama dengan daftarnya) ikut dibatasi.
-      for (const [table, path] of [
-        ["manual_runs", "/manual-runs"],
-        ["manual_runs", `/manual-runs/${run.number}/cases`],
-        ["manual_run_cases", `/manual-runs/${run.number}/cases`],
-      ] as const) {
-        const locker = new pg.Client({ connectionString: inject("databaseUrl") });
-        await locker.connect();
-        try {
-          await locker.query("begin");
-          await locker.query(`lock table ${table} in access exclusive mode`);
-          const res = await get(path);
-          expect(res.statusCode, `${table} ${path}`).toBe(503);
-          expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
-        } finally {
-          await locker.query("rollback");
-          await locker.end();
+      await withTableLocks(async (whileLocked) => {
+        for (const [table, path] of [
+          ["manual_runs", "/manual-runs"],
+          ["manual_runs", `/manual-runs/${run.number}/cases`],
+          ["manual_run_cases", `/manual-runs/${run.number}/cases`],
+        ] as const) {
+          await whileLocked(table, async () => {
+            const res = await get(path);
+            expect(res.statusCode, `${table} ${path}`).toBe(503);
+            expect(res.json()).toEqual({ error: { code: "INTERNAL_ERROR", message: expect.any(String) } });
+          });
         }
-      }
-      const runs = await get("/manual-runs");
-      expect(runs.statusCode, runs.body).toBe(200);
-      expect(manualRunsPageDto.parse(runs.json()).items).toHaveLength(1);
-      const cases = await get(`/manual-runs/${run.number}/cases`);
-      expect(cases.statusCode, cases.body).toBe(200);
-      expect(runCasesPageDto.parse(cases.json()).items).toHaveLength(2);
+        const runs = await get("/manual-runs");
+        expect(runs.statusCode, runs.body).toBe(200);
+        expect(manualRunsPageDto.parse(runs.json()).items).toHaveLength(1);
+        const cases = await get(`/manual-runs/${run.number}/cases`);
+        expect(cases.statusCode, cases.body).toBe(200);
+        expect(runCasesPageDto.parse(cases.json()).items).toHaveLength(2);
+      });
       await slowApp.close();
     });
 

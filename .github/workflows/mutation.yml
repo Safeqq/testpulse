@@ -18,7 +18,8 @@ jobs:
   mutation:
     name: Mutation testing (gate 80%)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # A full run without the incremental cache takes about 90 minutes for apps/api alone (one Vitest process per mutant).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup

@@ -33,7 +33,7 @@ export function newFlakyTests(
     if (!flakyInLast30Days.has(test.testCaseId)) fresh.set(test.testCaseId, `${test.suite} › ${test.name}`);
   }
   if (fresh.size === 0) return null;
-  const names = [...fresh.values()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, MAX_FLAKY_NAMES);
+  const names = [...fresh.values()].sort().slice(0, MAX_FLAKY_NAMES);
   return { count: fresh.size, names };
 }
 

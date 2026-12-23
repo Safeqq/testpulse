@@ -64,6 +64,12 @@ describe("cursor feed", () => {
     expect(decodeFeedCursor(encodeFeedCursor("0", new Date(0)))).toEqual({ id: "0", at: new Date(0) });
   });
 
+  it("format `feed|id|milidetik`: cursor yang sudah tersimpan di aplikasi terpasang harus tetap terbaca", () => {
+    const stored = Buffer.from("feed|7|1000", "utf8").toString("base64url");
+    expect(encodeFeedCursor("7", new Date(1000))).toBe(stored);
+    expect(decodeFeedCursor(stored)).toEqual({ id: "7", at: new Date(1000) });
+  });
+
   it.each([
     ["rusak", "%%%"],
     ["kosong", ""],

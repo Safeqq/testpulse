@@ -3,7 +3,13 @@ packages:
   - "packages/*"
   - "tests"
 
-# allure CLI (dev tool) pulls a dompurify and a follow-redirects (via axios) with high/critical advisories; force the patched releases.
+# Dev and build tools that still ask for releases with high/critical advisories; force the patched ones. None of these ship
+# in the API, the web app or the desktop app: allure (dompurify, follow-redirects, axios), eslint (cross-spawn),
+# electron-builder (tar, plist; plist 5 is ESM and is loaded through require(esm), Node >= 22.12).
 overrides:
-  dompurify: ">=3.4.17"
+  axios: "^1.21.0"
+  cross-spawn: "^7.1.1"
+  dompurify: ">=3.5.0"
   follow-redirects: ">=1.16.2"
+  plist: "^5.0.1"
+  tar: "^8.0.2"

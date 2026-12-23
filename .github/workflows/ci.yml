@@ -233,7 +233,7 @@ jobs:
       - name: Install Chromium and the Electron binary
         run: |
           pnpm --filter @testpulse/tests exec playwright install --with-deps chromium
-          pnpm --filter @testpulse/tests exec electron --version
+          pnpm --filter @testpulse/tests exec node -e "console.log(require('electron'))"
       - name: Build the desktop app
         run: pnpm --filter @testpulse/desktop build
       - name: Desktop E2E tests

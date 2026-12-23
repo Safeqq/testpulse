@@ -345,7 +345,7 @@ Catatan:
 | Smoke `project publik terbuka` gagal | Project belum publik atau slug-nya bukan `SMOKE_PUBLIC_SLUG` (Langkah 9). Akun smoke tidak perlu menjadi anggota. |
 | Smoke `dashboard project testpulse ...` dilewati | Project `testpulse` belum punya run: `TESTPULSE_TOKEN` belum diisi atau belum ada deploy dari run CI sesudahnya (Langkah 12). Bukan kegagalan. |
 | Smoke `dashboard project testpulse ...` gagal | Project `testpulse` tidak ada atau tidak publik (Langkah 9), atau dashboard tidak memuat hasil. Buka `/p/testpulse` di jendela incognito dan periksa. |
-| Workflow **Desktop release** gagal di "Tag matches the app version" | Tag tidak sama dengan `version` di `apps/desktop/package.json`. Hapus tag itu (`git push --delete origin <tag>`), perbaiki versinya, lalu buat tag lagi (Langkah 15). |
+| Workflow **Desktop release** gagal di "Tag matches the app version, CI is green" | Tag tidak sama dengan `version` di `apps/desktop/package.json`: hapus tag itu (`git push --delete origin <tag>`), perbaiki versinya, lalu buat tag lagi (Langkah 15). Atau CI untuk commit itu belum hijau: tunggu, lalu **Re-run jobs**. |
 | Aplikasi desktop menampilkan "Tidak terhubung" | API sedang bangun dari cold start, atau **Base URL** di Pengaturan salah. Aplikasi mencoba lagi sendiri, paling lama setiap 15 menit. |
 | Deploy hijau, tetapi ada `::warning::` dari langkah dogfooding | `TESTPULSE_TOKEN` kosong atau dicabut (401), artifact CI sudah kedaluwarsa (7 hari), atau deploy dipicu manual tanpa run CI (Langkah 12). Deploy tidak terpengaruh. |
 

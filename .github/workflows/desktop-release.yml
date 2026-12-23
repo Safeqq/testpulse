@@ -15,9 +15,12 @@ permissions:
 
 jobs:
   verify:
-    name: Tag matches the app version
+    name: Tag matches the app version, CI is green
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - name: Compare the tag with apps/desktop/package.json
@@ -25,6 +28,16 @@ jobs:
           version=$(node -p "require('./apps/desktop/package.json').version")
           if [ "$GITHUB_REF_NAME" != "desktop-v$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match apps/desktop/package.json version $version"
+            exit 1
+          fi
+      # Installed apps cannot update themselves, so a commit that did not pass the full CI is never released.
+      - name: Require a successful CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId -q length)
+          if [ "$passed" != "1" ]; then
+            echo "::error::No successful CI run for $GITHUB_SHA; wait for CI on main, then re-run this workflow"
             exit 1
           fi
 
@@ -43,6 +56,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pnpm --filter @testpulse/desktop run dist
+      # The unpacked app of this very build must start before its installer is published.
+      - name: Verify the ad-hoc signature
+        if: ${{ runner.os == 'macOS' }}
+        run: for app in apps/desktop/release/mac*/*.app; do codesign --verify --deep --strict "$app"; done
+      - name: Smoke test
+        if: ${{ runner.os != 'Linux' }}
+        run: pnpm --filter @testpulse/desktop test:smoke
+      - name: Smoke test (virtual display)
+        if: ${{ runner.os == 'Linux' }}
+        run: xvfb-run --auto-servernum pnpm --filter @testpulse/desktop test:smoke
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}

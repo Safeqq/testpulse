@@ -136,11 +136,14 @@ describe("createApiClient: summary, projects, signOut", () => {
     ]);
   });
 
-  it("signOut memanggil DELETE /desktop/session dan tidak melempar saat gagal", async () => {
-    const f = fakeFetch([{ status: 204 }, new TypeError("fetch failed")]);
+  it("signOut memanggil DELETE /desktop/session dan melaporkan apakah token sudah tidak berlaku, tanpa melempar", async () => {
+    const f = fakeFetch([{ status: 204 }, { status: 401 }, { status: 503 }, new TypeError("fetch failed")]);
     const api = createApiClient(BASE, () => TOKEN, f.impl);
-    await expect(api.signOut()).resolves.toBeUndefined();
-    await expect(api.signOut()).resolves.toBeUndefined();
+    await expect(api.signOut()).resolves.toBe(true);
+    await expect(api.signOut()).resolves.toBe(true);
+    await expect(api.signOut()).resolves.toBe(false);
+    await expect(api.signOut()).resolves.toBe(false);
+    await expect(createApiClient(BASE, () => null, f.impl).signOut()).resolves.toBe(true);
     expect(f.calls[0]).toMatchObject({ url: "http://localhost:8080/api/v1/desktop/session", method: "DELETE" });
     expect(f.calls[0]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
   });

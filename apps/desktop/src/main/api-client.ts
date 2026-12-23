@@ -37,7 +37,8 @@ export interface ApiClient {
   feed(cursor: string | null): Promise<FeedResult>;
   summary(): Promise<ApiResult<DesktopSummaryDto>>;
   projects(): Promise<ApiResult<DesktopProjectDto[]>>;
-  signOut(): Promise<void>;
+  /** true bila token pasti sudah tidak berlaku di server; false bila server tidak terjangkau atau galat. */
+  signOut(): Promise<boolean>;
 }
 
 /** Klien HTTP proses main. Setiap respons diperiksa dengan schema bersama; yang tidak cocok dianggap galat. */
@@ -112,11 +113,13 @@ export function createApiClient(baseUrl: string, token: () => string | null, fet
     projects: () => read("GET", "/desktop/projects", projectsDto, { auth: true }),
 
     async signOut() {
-      if (token() === null) return;
+      if (token() === null) return true;
       try {
-        await send("DELETE", "/desktop/session", { auth: true });
+        const { status } = await send("DELETE", "/desktop/session", { auth: true });
+        return status === 204 || status === 401;
       } catch {
         // Keluar tetap berjalan di desktop walau server tidak terjangkau; token lokal dihapus pemanggil.
+        return false;
       }
     },
   };

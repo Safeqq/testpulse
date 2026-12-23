@@ -14,6 +14,7 @@ import {
 } from "@testpulse/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AppConfig } from "../../config.js";
+import { isUniqueViolation } from "../../db/errors.js";
 import { AppError } from "../../http/errors.js";
 import { isUuid } from "../../http/uuid.js";
 import { parseOrThrow } from "../../http/validate.js";
@@ -84,7 +85,7 @@ export async function deviceRoutes(app: FastifyInstance, config: AppConfig): Pro
         });
       } catch (err) {
         // Kode pengguna yang sama sedang aktif (sangat jarang): buat kode lain.
-        if ((err as { code?: string }).code === "23505" && attempt < USER_CODE_ATTEMPTS) continue;
+        if (isUniqueViolation(err) && attempt < USER_CODE_ATTEMPTS) continue;
         throw err;
       }
       const body: DeviceCodeDto = {

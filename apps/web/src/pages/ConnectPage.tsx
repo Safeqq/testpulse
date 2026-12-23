@@ -86,7 +86,7 @@ function CodeDecision({ code }: { code: string }) {
       <div className="grid min-w-0 gap-2 rounded-lg border bg-muted p-4 text-center">
         <p className="m-0 text-sm text-muted-foreground">Kode di aplikasi desktop</p>
         <p className="m-0 font-mono text-2xl font-semibold tracking-widest" data-testid="connect-code">
-          {code.toUpperCase().replace(/[s-]/g, "").replace(/^(.{4})(.{4})$/, "$1-$2")}
+          {code.toUpperCase().replace(/[\s-]/g, "").replace(/^(.{4})(.{4})$/, "$1-$2")}
         </p>
         <p className="m-0 text-sm [overflow-wrap:anywhere]">
           <span className="text-muted-foreground">Aplikasi: </span>

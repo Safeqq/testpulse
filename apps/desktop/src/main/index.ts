@@ -5,6 +5,7 @@ import { createApiClient } from "./api-client.js";
 import { createAppController, type AppController } from "./app-controller.js";
 import { createIpcHandler, IPC_CHANNELS } from "./ipc.js";
 import { createNotifier } from "./notifier.js";
+import { autoStartSupported, startsHidden } from "./startup.js";
 import { readTestConfig } from "./test-hooks.js";
 import { createTokenStore } from "./token-store.js";
 import { createTray } from "./tray.js";
@@ -35,6 +36,8 @@ if (!app.requestSingleInstanceLock()) {
   };
 
   app.on("second-instance", showWindow);
+  // macOS: klik ikon Dock setelah jendela ditutup.
+  app.on("activate", showWindow);
   app.on("before-quit", () => {
     quitting = true;
     controller?.stop();
@@ -71,6 +74,7 @@ if (!app.requestSingleInstanceLock()) {
       userDataDir: app.getPath("userData"),
       tokenStore: createTokenStore({ safeStorage, userDataDir: app.getPath("userData") }),
       encryptionAvailable: safeStorage.isEncryptionAvailable(),
+      autoStartSupported: autoStartSupported(process.platform),
       createApi: (baseUrl, token) => createApiClient(baseUrl, token),
       notifier: createNotifier({
         recorder,
@@ -80,7 +84,7 @@ if (!app.requestSingleInstanceLock()) {
       openExternal,
       // Mode test tidak boleh mengubah item login mesin pengembang.
       setAutoStart: (enabled) => {
-        if (!test) app.setLoginItemSettings({ openAtLogin: enabled, args: ["--hidden"] });
+        if (!test && autoStartSupported(process.platform)) app.setLoginItemSettings({ openAtLogin: enabled, args: ["--hidden"] });
       },
       sendState: (state) => {
         if (win && !win.isDestroyed()) win.webContents.send("state", state);
@@ -117,7 +121,7 @@ if (!app.requestSingleInstanceLock()) {
         !app.isPackaged && process.env.ELECTRON_RENDERER_URL
           ? w.loadURL(process.env.ELECTRON_RENDERER_URL)
           : w.loadFile(join(here, "../renderer/index.html")),
-      show: Boolean(test) || !process.argv.includes("--hidden"),
+      show: Boolean(test) || !startsHidden(process.platform, process.argv, () => app.getLoginItemSettings().wasOpenedAtLogin),
       background: Boolean(test),
       shouldHideOnClose: () => !quitting,
     });

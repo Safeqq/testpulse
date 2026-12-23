@@ -49,6 +49,12 @@ test.describe("Menghubungkan aplikasi desktop (/connect)", () => {
     await page.getByTestId("connect-code-submit").click();
     await expect(page.getByTestId("connect-client")).toHaveText("Desktop Manual");
     await expect(page.getByTestId("connect-code")).toHaveText(code.userCode);
+
+    // Spasi sebagai pemisah: tetap ditampilkan persis seperti di aplikasi desktop.
+    await page.goto("/connect");
+    await page.getByTestId("connect-code-input").fill(code.userCode.replace("-", " "));
+    await page.getByTestId("connect-code-submit").click();
+    await expect(page.getByTestId("connect-code")).toHaveText(code.userCode);
   });
 
   test(`batas ${MAX_DESKTOP_TOKENS} aplikasi → pesan dengan tautan ke halaman akun`, async ({ api, signedInPage }) => {

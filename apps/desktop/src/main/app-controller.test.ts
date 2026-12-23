@@ -54,7 +54,7 @@ describe("createAppController", () => {
     mkdirSync(join(dir, name, "isi"), { recursive: true });
   };
 
-  function setup(opts: { token?: string | null; api?: Partial<ApiClient>; saveToken?: () => { persisted: boolean } } = {}) {
+  function setup(opts: { token?: string | null; api?: Partial<ApiClient>; saveToken?: () => { persisted: boolean }; testBaseUrl?: string } = {}) {
     let stored = opts.token === undefined ? TOKEN : opts.token;
     const api = {
       createDeviceCode: vi.fn<ApiClient["createDeviceCode"]>(async () => ({
@@ -65,9 +65,10 @@ describe("createAppController", () => {
       feed: vi.fn<ApiClient["feed"]>(opts.api?.feed ?? (async () => page("c1"))),
       summary: vi.fn<ApiClient["summary"]>(opts.api?.summary ?? (async () => summaryOf("toko"))),
       projects: vi.fn<ApiClient["projects"]>(opts.api?.projects ?? (async () => ({ kind: "ok", data: [] }))),
-      signOut: vi.fn<ApiClient["signOut"]>(opts.api?.signOut ?? (async () => {})),
+      signOut: vi.fn<ApiClient["signOut"]>(opts.api?.signOut ?? (async () => true)),
     };
     const shown: string[] = [];
+    const paths: Array<string | null> = [];
     const tray: { model: TrayModel | null; paused: boolean } = { model: null, paused: false };
     let view: ViewState | null = null;
     const baseUrls: string[] = [];
@@ -86,11 +87,17 @@ describe("createAppController", () => {
         },
       },
       encryptionAvailable: true,
+      autoStartSupported: true,
       createApi: (baseUrl) => {
         baseUrls.push(baseUrl);
         return api;
       },
-      notifier: { show: (n) => shown.push(n.title) },
+      notifier: {
+        show: (n) => {
+          shown.push(n.title);
+          paths.push(n.path);
+        },
+      },
       tray: {
         update: (model, paused) => {
           tray.model = model;
@@ -105,11 +112,11 @@ describe("createAppController", () => {
       },
       showWindow: () => {},
       recorder: null,
-      test: null,
+      test: opts.testBaseUrl ? { pollMs: null, token: null, baseUrl: opts.testBaseUrl } : null,
       now: () => new Date(),
       log: () => {},
     });
-    return { controller, api, shown, tray, view: () => view!, baseUrls };
+    return { controller, api, shown, paths, tray, view: () => view!, baseUrls };
   }
   const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
@@ -211,13 +218,32 @@ describe("createAppController", () => {
     });
 
     it("keluar seketika di layar walau server tidak menjawab", async () => {
-      const t = setup({ api: { signOut: () => new Promise<void>(() => {}) } });
+      const t = setup({ api: { signOut: () => new Promise<boolean>(() => {}) } });
       t.controller.start();
       await settle();
       void t.controller.signOut();
       await settle();
       expect(t.api.signOut).toHaveBeenCalled();
       expect(t.view().status).toBe("signed_out");
+    });
+
+    it("keluar saat server tidak terjangkau: pengguna diberi tahu bahwa akses belum dicabut; keluar biasa tidak", async () => {
+      const offline = setup({ api: { signOut: async () => false } });
+      await offline.controller.signOut();
+      expect(offline.shown).toEqual(["Akses desktop belum dicabut"]);
+      expect(offline.paths).toEqual(["/account"]);
+
+      const online = setup();
+      await online.controller.signOut();
+      expect(online.shown).toEqual([]);
+    });
+
+    it("pindah server saat server lama tidak terjangkau: diberi tahu, tanpa tautan ke server baru", async () => {
+      const t = setup({ api: { signOut: async () => false } });
+      await t.controller.setSettings({ baseUrl: "https://lain.example" });
+      await settle();
+      expect(t.shown).toEqual(["Akses desktop belum dicabut"]);
+      expect(t.paths).toEqual([null]);
     });
 
     it("server tidak terjangkau selama menunggu persetujuan: tetap menunggu, lalu berhasil", async () => {
@@ -287,6 +313,16 @@ describe("createAppController", () => {
       expect(t.controller.settings().pollSeconds).toBe(120);
       expect(() => t.controller.setPaused(true)).not.toThrow();
       expect(t.tray.paused).toBe(true);
+    });
+
+    it("base URL mode test tidak ikut tersimpan; base URL yang dipilih pengguna tetap tersimpan", async () => {
+      const savedBaseUrl = () => (JSON.parse(readFileSync(join(dir, "settings.json"), "utf8")) as { baseUrl: string }).baseUrl;
+      const t = setup({ testBaseUrl: "http://localhost:8080" });
+      await t.controller.setSettings({ pollSeconds: 120 });
+      expect(t.controller.settings()).toMatchObject({ baseUrl: "http://localhost:8080", pollSeconds: 120 });
+      expect(savedBaseUrl()).toBe("https://testpulse-d2p.pages.dev");
+      await t.controller.setSettings({ baseUrl: "https://lain.example" });
+      expect(savedBaseUrl()).toBe("https://lain.example");
     });
 
     it("'Lanjutkan' setelah jedanya habis sendiri tidak memulai jeda baru", async () => {

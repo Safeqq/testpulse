@@ -13,6 +13,8 @@ export interface ViewState {
   signIn: { phase: SignInPhase; userCode: string | null; message: string | null };
   /** false: safeStorage tidak tersedia, token hanya disimpan di memori. */
   encryptionAvailable: boolean;
+  /** false di Linux: Electron tidak bisa mendaftarkan aplikasi untuk mulai bersama komputer. */
+  autoStartSupported: boolean;
   settings: DesktopSettings;
 }
 

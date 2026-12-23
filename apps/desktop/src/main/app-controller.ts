@@ -23,6 +23,7 @@ export interface ControllerDeps {
   userDataDir: string;
   tokenStore: TokenStore;
   encryptionAvailable: boolean;
+  autoStartSupported: boolean;
   createApi(baseUrl: string, token: () => string | null): ApiClient;
   notifier: Notifier;
   tray: AppTray;
@@ -103,14 +104,18 @@ export function createAppController(deps: ControllerDeps) {
       return false;
     }
   }
-  const saveSettings = () => writeJson(settingsFile, settings);
+  const saveSettings = () => {
+    // Base URL dari mode test hanya berlaku selama proses ini; yang tersimpan tetap pilihan pengguna.
+    const fromTest = deps.test?.baseUrl === settings.baseUrl;
+    return writeJson(settingsFile, fromTest ? { ...settings, baseUrl: loaded.settings.baseUrl } : settings);
+  };
   const savePersisted = () => writeJson(stateFile, persisted);
 
   const paused = () => settings.pausedUntil !== null && deps.now() < new Date(settings.pausedUntil);
   const watched = (slug: string) => settings.watchedProjects === null || settings.watchedProjects.includes(slug);
 
   function viewState(): ViewState {
-    return { version: deps.version, status, user: persisted.user, signIn, encryptionAvailable: deps.encryptionAvailable, settings };
+    return { version: deps.version, status, user: persisted.user, signIn, encryptionAvailable: deps.encryptionAvailable, autoStartSupported: deps.autoStartSupported, settings };
   }
 
   function refresh() {
@@ -214,10 +219,14 @@ export function createAppController(deps: ControllerDeps) {
     pollTimer = setTimeout(() => void run(), 0);
   }
 
-  /** Mencabut token di server tanpa menahan layar; tokennya sudah tidak dipakai aplikasi saat balasannya datang. */
-  async function revokeSession(): Promise<void> {
+  /**
+   * Mencabut token di server tanpa menahan layar; tokennya sudah tidak dipakai aplikasi saat balasannya datang. Bila
+   * gagal, token masih berlaku di server, jadi pengguna diberi tahu. `path` null: halaman akunnya ada di server lama.
+   */
+  async function revokeSession(path: string | null): Promise<void> {
     const old = token;
-    if (old !== null) await deps.createApi(settings.baseUrl, () => old).signOut();
+    if (old === null || (await deps.createApi(settings.baseUrl, () => old).signOut())) return;
+    deps.notifier.show({ title: "Akses desktop belum dicabut", body: "Server tidak menjawab saat Anda keluar. Cabut aplikasi ini dari halaman Akun di web.", path });
   }
 
   function clearSession() {
@@ -315,7 +324,7 @@ export function createAppController(deps: ControllerDeps) {
 
   async function signOut() {
     stopSignIn();
-    const revoked = revokeSession();
+    const revoked = revokeSession("/account");
     clearSession();
     refresh();
     await revoked;
@@ -330,7 +339,7 @@ export function createAppController(deps: ControllerDeps) {
     if (next.baseUrl !== settings.baseUrl) {
       // Token dan pilihan project berlaku untuk server lama: keluar dulu, lalu klien API diarahkan ke server baru.
       stopSignIn();
-      void revokeSession();
+      void revokeSession(null);
       clearSession();
       next = { ...next, watchedProjects: null };
       api = deps.createApi(next.baseUrl, () => token);

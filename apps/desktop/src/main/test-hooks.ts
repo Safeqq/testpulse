@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { baseUrlSchema } from "../core/settings.js";
 import type { TrayModel } from "../core/tray-state.js";
 
 export interface RecordedNotification {
@@ -40,13 +41,16 @@ declare global {
 export function readTestConfig(env: NodeJS.ProcessEnv, isPackaged: boolean): TestConfig | null {
   if (env.TESTPULSE_DESKTOP_TEST !== "1") return null;
   if (isPackaged && env.TESTPULSE_DESKTOP_SMOKE !== "1") return null;
+  const base = env.TESTPULSE_DESKTOP_BASE_URL ? baseUrlSchema.safeParse(env.TESTPULSE_DESKTOP_BASE_URL) : null;
+  // Berhenti, bukan diam-diam memakai production.
+  if (base && !base.success) throw new Error("TESTPULSE_DESKTOP_BASE_URL harus https (kecuali localhost dan 127.0.0.1)");
   const pollMs = Number(env.TESTPULSE_DESKTOP_POLL_MS);
   const recorder: Recorder = { notifications: [], tray: null, opened: [], status: "signed_out", openWeb: () => false, togglePause: () => {} };
   globalThis.__testpulseDesktop = recorder;
   return {
     recorder,
     userDataDir: env.TESTPULSE_DESKTOP_USER_DATA || mkdtempSync(join(tmpdir(), "testpulse-desktop-")),
-    baseUrl: env.TESTPULSE_DESKTOP_BASE_URL || null,
+    baseUrl: base?.data ?? null,
     pollMs: Number.isInteger(pollMs) && pollMs >= 200 ? pollMs : null,
     token: env.TESTPULSE_DESKTOP_TOKEN || null,
   };

@@ -66,6 +66,8 @@ Copied from the execution ledger of [the plan](./2026-11-30-testpulse-tahap6.md)
 
 ## Deferred minor findings (final review)
 
+Update 2026-12-24: M5, M6, M7, M8, M11 and M12 are fixed, and so is the base URL half of M10. M1 and the Electron fuses in M10 stay open. The macOS parts of M5 (hidden start at login) and M12 (Dock click) have not been checked on a real Mac.
+
 - M1 retention of 200 runs can break fail/recover pairing on a quiet branch
 - M5 auto-start checkbox does nothing on Linux; on macOS the window opens at every login
 - M6 signing out offline leaves the server token active without telling the user

@@ -123,10 +123,12 @@ export function Projects({ state, signedIn }: { state: ViewState; signedIn: bool
             data-testid="poll-seconds"
           />
         </div>
-        <label className="check">
-          <input type="checkbox" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} data-testid="auto-start" />
-          <span>Jalankan saat komputer menyala</span>
-        </label>
+        {state.autoStartSupported ? (
+          <label className="check">
+            <input type="checkbox" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} data-testid="auto-start" />
+            <span>Jalankan saat komputer menyala</span>
+          </label>
+        ) : null}
         <div className="field">
           <label htmlFor={`${ids}-base`}>Base URL TestPulse</label>
           <input

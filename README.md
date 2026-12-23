@@ -183,7 +183,7 @@ Unduh dari [GitHub Releases](https://github.com/Safeqq/testpulse/releases/latest
 |---|---|---|
 | Windows | `.exe` | "Windows protected your PC": klik **More info**, lalu **Run anyway** |
 | macOS (Apple Silicon: `arm64`, Intel: `x64`) | `.dmg` | Buka sekali lalu tutup peringatannya; kemudian **System Settings → Privacy & Security → Open Anyway**. Di macOS 14 ke bawah: klik kanan aplikasi, **Open** |
-| Linux | `.AppImage` | `chmod +x` lalu jalankan. Tray butuh dukungan AppIndicator (di GNOME lewat ekstensi) |
+| Linux | `.AppImage` | `chmod +x` lalu jalankan. Tray butuh dukungan AppIndicator (di GNOME lewat ekstensi). Opsi mulai bersama komputer tidak tersedia di Linux |
 
 ### Mengembangkan
 

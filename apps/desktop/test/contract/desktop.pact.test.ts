@@ -219,7 +219,7 @@ describe("kontrak endpoint desktop", () => {
       .withRequest("DELETE", "/api/v1/desktop/session", (b) => b.headers(bearer(TESTPULSE_DESKTOP_TOKEN)))
       .willRespondWith(204)
       .executeTest(async (server) => {
-        await expect(connected(server.url).signOut()).resolves.toBeUndefined();
+        await expect(connected(server.url).signOut()).resolves.toBe(true);
       });
   });
 });

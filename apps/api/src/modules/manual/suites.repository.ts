@@ -1,6 +1,7 @@
 import { MAX_SUITES, type SuiteBody, type SuiteDto, type UpdateSuiteBody } from "@testpulse/shared";
 import { and, asc, eq, ne, sql, type SQL } from "drizzle-orm";
 import type { Db, Queryable } from "../../db/client.js";
+import { isUniqueViolation } from "../../db/errors.js";
 import { caseSuites, manualCases, projects } from "../../db/schema.js";
 import { moveItem } from "./domain/order.js";
 
@@ -66,16 +67,6 @@ async function nameTaken(tx: Queryable, projectId: string, name: string, exceptI
     )
     .limit(1);
   return row !== undefined;
-}
-
-/** Pelanggaran unique index (SQLSTATE 23505), langsung atau dibungkus drizzle sebagai `cause`. */
-function isUniqueViolation(error: unknown): boolean {
-  for (let current = error, depth = 0; current && depth < 3; depth += 1) {
-    if (typeof current !== "object") return false;
-    if ("code" in current && current.code === "23505") return true;
-    current = "cause" in current ? current.cause : undefined;
-  }
-  return false;
 }
 
 export type CreateSuiteFailure = "project_not_found" | "limit_reached" | "name_taken";

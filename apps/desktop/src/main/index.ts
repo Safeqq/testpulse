@@ -27,6 +27,8 @@ if (!app.requestSingleInstanceLock()) {
 
   const showWindow = () => {
     if (!win) return;
+    // Mode test tidak boleh merebut fokus.
+    if (test) return win.showInactive();
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -116,6 +118,7 @@ if (!app.requestSingleInstanceLock()) {
           ? w.loadURL(process.env.ELECTRON_RENDERER_URL)
           : w.loadFile(join(here, "../renderer/index.html")),
       show: Boolean(test) || !process.argv.includes("--hidden"),
+      background: Boolean(test),
       shouldHideOnClose: () => !quitting,
     });
 

@@ -3,9 +3,12 @@ import { expect, type Page } from "@playwright/test";
 
 const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
 
-/** Gagal jika ada pelanggaran aksesibilitas berdampak `serious` atau `critical` pada halaman saat ini. */
-export async function expectNoA11yViolations(page: Page): Promise<void> {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+/**
+ * Gagal jika ada pelanggaran aksesibilitas berdampak `serious` atau `critical` pada halaman saat ini.
+ * `legacy`: untuk Electron, yang tidak bisa membuka tab bantu yang dipakai axe (hanya berpengaruh pada iframe lintas origin).
+ */
+export async function expectNoA11yViolations(page: Page, options: { legacy?: boolean } = {}): Promise<void> {
+  const results = await new AxeBuilder({ page }).setLegacyMode(options.legacy ?? false).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const blocking = results.violations
     .filter((v) => v.impact && BLOCKING_IMPACTS.has(v.impact))
     .map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(" ")) }));

@@ -40,6 +40,8 @@ export default defineConfig({
     { name: "e2e-firefox", testDir: "e2e", use: { browserName: "firefox" } },
     { name: "e2e-webkit", testDir: "e2e", use: { browserName: "webkit" } },
     { name: "smoke", testDir: "smoke" },
+    // Aplikasi desktop (Electron) terhadap stack Docker; satu worker karena satu test menghentikan container api.
+    { name: "desktop", testDir: "desktop", workers: 1 },
     // Regresi visual: hanya dijalankan lewat scripts/visual.sh (container Playwright resmi, render font identik di lokal
     // dan CI). Nama "visual" tidak cocok dengan glob "e2e-*". Baseline selalu dibuat di Linux, jadi path-nya tanpa
     // nama platform atau project.

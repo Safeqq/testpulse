@@ -11,7 +11,8 @@
     "test:visual:update": "bash ../scripts/visual.sh --update",
     "screenshots": "node scripts/screenshots.ts",
     "test:unit": "node --test \"unit/*.test.ts\"",
-    "test:security": "node --test \"security/*.test.mjs\""
+    "test:security": "node --test \"security/*.test.mjs\"",
+    "test:desktop": "playwright test --project desktop"
   },
   "dependencies": {
     "@testpulse/shared": "workspace:*"
@@ -22,6 +23,7 @@
     "@playwright/test": "^1.55.0",
     "@types/node": "^24.19.2",
     "allure-playwright": "^3.4.0",
+    "electron": "45.3.2",
     "typescript": "^6.0.3"
   }
 }

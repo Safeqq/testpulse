@@ -8,13 +8,15 @@ export const WEB_PREFERENCES = {
   webSecurity: true,
 } as const;
 
-export function createMainWindow(opts: { preloadPath: string; load(win: BrowserWindow): Promise<void>; show: boolean; shouldHideOnClose(): boolean }): BrowserWindow {
+export function createMainWindow(opts: { preloadPath: string; load(win: BrowserWindow): Promise<void>; show: boolean; background?: boolean; shouldHideOnClose(): boolean }): BrowserWindow {
   const win = new BrowserWindow({
     width: 520,
     height: 680,
     minWidth: 400,
     minHeight: 480,
     show: false,
+    // Mode test: di luar layar, supaya test tidak mengganggu pengguna komputer.
+    ...(opts.background ? { x: -10_000, y: -10_000, skipTaskbar: true } : {}),
     title: "TestPulse Desktop",
     autoHideMenuBar: true,
     webPreferences: { ...WEB_PREFERENCES, preload: opts.preloadPath },
@@ -33,7 +35,9 @@ export function createMainWindow(opts: { preloadPath: string; load(win: BrowserW
   });
   // Ditampilkan setelah halaman selesai dimuat (ready-to-show tidak selalu terpicu di Windows).
   void opts.load(win).then(() => {
-    if (opts.show && !win.isDestroyed()) win.show();
+    if (!opts.show || win.isDestroyed()) return;
+    if (opts.background) win.showInactive();
+    else win.show();
   });
   return win;
 }

@@ -17,6 +17,8 @@ export interface Recorder {
   status: string;
   /** Meniru klik item tray: membuka path lewat aturan yang sama dengan aplikasi. */
   openWeb(path: string): boolean;
+  /** Meniru menu tray "Jeda notifikasi 1 jam" / "Lanjutkan notifikasi". */
+  togglePause(): void;
 }
 
 export interface TestConfig {
@@ -39,7 +41,7 @@ export function readTestConfig(env: NodeJS.ProcessEnv, isPackaged: boolean): Tes
   if (env.TESTPULSE_DESKTOP_TEST !== "1") return null;
   if (isPackaged && env.TESTPULSE_DESKTOP_SMOKE !== "1") return null;
   const pollMs = Number(env.TESTPULSE_DESKTOP_POLL_MS);
-  const recorder: Recorder = { notifications: [], tray: null, opened: [], status: "signed_out", openWeb: () => false };
+  const recorder: Recorder = { notifications: [], tray: null, opened: [], status: "signed_out", openWeb: () => false, togglePause: () => {} };
   globalThis.__testpulseDesktop = recorder;
   return {
     recorder,

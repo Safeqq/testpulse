@@ -81,7 +81,10 @@ export function createAppController(deps: ControllerDeps) {
   let signInTimer: ReturnType<typeof setTimeout> | null = null;
 
   const openWeb = openWebHandler({ baseUrl: () => settings.baseUrl, open: (url) => deps.openExternal(url) });
-  if (deps.recorder) deps.recorder.openWeb = (path) => openWeb({ path }).opened;
+  if (deps.recorder) {
+    deps.recorder.openWeb = (path) => openWeb({ path }).opened;
+    deps.recorder.togglePause = () => togglePause();
+  }
 
   function saveSettings() {
     // Override base URL mode test tidak ditulis ke berkas.

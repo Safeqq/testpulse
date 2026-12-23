@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/Safeqq/testpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Safeqq/testpulse/actions/workflows/ci.yml)
 
-**TestPulse** adalah aplikasi web untuk tim QA/dev: satu tempat untuk memantau kesehatan testing, mulai dari hasil automated test dan deteksi test flaky, project dan tim, bug tracker dan deteksi regresi antar versi, test case manual dan run manual, hingga crowdtesting dengan penguji dari luar tim. Kategori produk yang serupa: TestRail, Qase, ReportPortal, Allure TestOps.
+**TestPulse** adalah aplikasi web untuk tim QA/dev: satu tempat untuk memantau kesehatan testing, mulai dari hasil automated test dan deteksi test flaky, project dan tim, bug tracker dan deteksi regresi antar versi, test case manual dan run manual, crowdtesting dengan penguji dari luar tim, hingga notifikasi di desktop. Kategori produk yang serupa: TestRail, Qase, ReportPortal, Allure TestOps.
 
 - **Tahap 1** adalah fondasinya: akun, project (privat atau publik), tim dengan role `admin`/`tester`/`viewer`, dan undangan lewat link, lengkap dengan seluruh pipeline QA di bawahnya.
 - **Tahap 2** menghadirkan fitur inti: CI mengunggah hasil test (JUnit XML) dengan token CI, lalu **dashboard** menampilkan tren, riwayat run, dan **test flaky** beserta skornya. Ada reporter CLI, gate performa k6, dan **dogfooding**: hasil test TestPulse sendiri dilaporkan ke project publik `testpulse` ([lihat di production](https://testpulse-d2p.pages.dev/p/testpulse)).
 - **Tahap 3** menambahkan **bug tracker** (bug manual atau dari test yang gagal, status, prioritas, assignee, label, komentar, dan riwayat) dan **deteksi regresi antar versi**: run boleh membawa `version`, dan TestPulse otomatis membandingkan versi terbaru dengan versi sebelumnya dalam satu kalimat kesimpulan. Lapisan QA baru: **visual regression** dengan Playwright. TestPulse mengirim hasil CI-nya sendiri dengan versi `0.3.0`.
 - **Tahap 4** menambahkan **test case manual** (suite, case dengan langkah terstruktur, tautan ke automated test) dan **run manual** (tester mengeksekusi case per langkah, lalu melaporkan bug dari case yang gagal), yang tampil berdampingan dengan hasil CI di halaman Versi dan dashboard. Lapisan QA baru: **mutation testing** dengan StrykerJS pada kode domain (skor 100%, [laporan live](https://safeqq.github.io/testpulse/mutation/)). TestPulse menguji dirinya sendiri secara manual juga: test case manualnya ada di project publik `testpulse` dan dikirim dengan versi `0.4.0`.
 - **Tahap 5** menambahkan **crowdtesting**: tim membuka *test cycle* publik (juga dari project privat, tanpa membuka isi project), penguji dari luar tim bergabung dan mengirim laporan bug, tim **mentriase** laporan itu (terima menjadi bug berlabel `crowd`, tolak, duplikat, kembalikan), dan penguji mengumpulkan **poin reputasi** di leaderboard. TestPulse membuka cycle publiknya sendiri, "Uji TestPulse 0.5.0", di <https://testpulse-d2p.pages.dev/crowd>.
+- **Tahap 6** menambahkan **TestPulse Desktop**: aplikasi di system tray untuk Windows, macOS, dan Linux yang memberi notifikasi saat CI gagal atau pulih, ada test flaky baru, atau laporan crowd masuk. Masuknya lewat browser (*device login*) dengan token hanya-baca yang bisa dicabut. Lapisan QA baru: **E2E Electron** dan **smoke aplikasi terpaket di tiga OS**. Dikirim dengan versi `0.6.0`.
 
 | | |
 |---|---|
@@ -16,7 +17,8 @@
 | Laporan mutation testing (live) | <https://safeqq.github.io/testpulse/mutation/> (diperbarui setiap Senin lewat [mutation.yml](https://github.com/Safeqq/testpulse/actions/workflows/mutation.yml)) |
 | CI (GitHub Actions) | [ci.yml](https://github.com/Safeqq/testpulse/actions/workflows/ci.yml) |
 | Demo live | <https://testpulse-d2p.pages.dev> · project publik: <https://testpulse-d2p.pages.dev/p/testpulse> (API di Render free tier: request pertama setelah idle bisa ±1 menit) |
-| Dokumen QA | [Strategi test](docs/TEST_STRATEGY.md) · [Test plan tahap 1](docs/test-plans/tahap-1.md) · [Test plan tahap 2](docs/test-plans/tahap-2.md) · [Test plan tahap 3](docs/test-plans/tahap-3.md) · [Test plan tahap 4](docs/test-plans/tahap-4.md) · [Test plan tahap 5](docs/test-plans/tahap-5.md) · [ADR](docs/adr/) |
+| Unduh TestPulse Desktop | [GitHub Releases](https://github.com/Safeqq/testpulse/releases/latest) (cara membuka installer ada di [Fitur Tahap 6](#fitur-tahap-6-aplikasi-desktop)) |
+| Dokumen QA | [Strategi test](docs/TEST_STRATEGY.md) · [Test plan tahap 1](docs/test-plans/tahap-1.md) · [Test plan tahap 2](docs/test-plans/tahap-2.md) · [Test plan tahap 3](docs/test-plans/tahap-3.md) · [Test plan tahap 4](docs/test-plans/tahap-4.md) · [Test plan tahap 5](docs/test-plans/tahap-5.md) · [Test plan tahap 6](docs/test-plans/tahap-6.md) · [ADR](docs/adr/) |
 
 ## Kenapa proyek ini ada
 
@@ -25,7 +27,7 @@ TestPulse punya dua tujuan sekaligus:
 1. **Produk yang berguna** untuk tim QA/dev.
 2. **Portfolio QA/SDET**: TestPulse sendiri diuji dengan test pyramid lengkap yang berjalan otomatis di CI, dengan quality gate dan laporan publik.
 
-Sejak tahap 2 **hasil test TestPulse dilaporkan ke TestPulse itu sendiri** (dogfooding), dan sejak tahap 3 dengan versi aplikasinya (`version` di `package.json` root, kini `0.5.0`): setelah setiap deploy, [deploy.yml](.github/workflows/deploy.yml) mengunggah JUnit dari run CI yang memicunya ke project publik `testpulse`, sehingga dashboard kualitas yang nyata bisa dilihat lewat <https://testpulse-d2p.pages.dev/p/testpulse> tanpa perlu mendaftar. Dashboard di production terisi setelah pemilik repo memasang secret `TESTPULSE_TOKEN` (langkahnya ada di [docs/deploy.md](docs/deploy.md), Langkah 12).
+Sejak tahap 2 **hasil test TestPulse dilaporkan ke TestPulse itu sendiri** (dogfooding), dan sejak tahap 3 dengan versi aplikasinya (`version` di `package.json` root, kini `0.6.0`): setelah setiap deploy, [deploy.yml](.github/workflows/deploy.yml) mengunggah JUnit dari run CI yang memicunya ke project publik `testpulse`, sehingga dashboard kualitas yang nyata bisa dilihat lewat <https://testpulse-d2p.pages.dev/p/testpulse> tanpa perlu mendaftar. Dashboard di production terisi setelah pemilik repo memasang secret `TESTPULSE_TOKEN` (langkahnya ada di [docs/deploy.md](docs/deploy.md), Langkah 12).
 
 ## Tampilan
 
@@ -45,8 +47,9 @@ Pengunjung yang belum masuk melihat **landing page** di `/` (sebelumnya langsung
 | **Eksekusi case manual** (`/p/testpulse/manual-runs/1/cases/<id>`) | ![Halaman eksekusi case dengan saran status, tema terang](docs/images/manual-exec-light.png) | ![Halaman eksekusi case dengan saran status, tema gelap](docs/images/manual-exec-dark.png) |
 | **Direktori crowdtesting** (`/crowd`) | ![Direktori cycle crowdtesting dengan leaderboard, tema terang](docs/images/crowd-directory-light.png) | ![Direktori cycle crowdtesting dengan leaderboard, tema gelap](docs/images/crowd-directory-dark.png) |
 | **Triase laporan crowd** (`/p/testpulse/crowd-reports/4`) | ![Halaman triase laporan crowd dengan panel keputusan, tema terang](docs/images/crowd-triage-light.png) | ![Halaman triase laporan crowd dengan panel keputusan, tema gelap](docs/images/crowd-triage-dark.png) |
+| **TestPulse Desktop** (layar Masuk dan pengaturan) | ![Aplikasi desktop menampilkan kode device login, tema terang](docs/images/desktop-signin.png) | ![Aplikasi desktop dengan project yang dipantau dan jenis notifikasi, tema gelap](docs/images/desktop-projects.png) |
 
-Screenshot dibuat otomatis dari stack lokal (Docker Compose) oleh [`tests/scripts/screenshots.ts`](tests/scripts/screenshots.ts): `pnpm --filter @testpulse/tests screenshots` dengan `BASE_URL=http://localhost:8080`. Skrip itu membuat user, project publik, token CI, 12 run JUnit contoh (tiga berversi 0.1.0, 0.2.0, 0.3.0; dibangun dengan helper `buildJUnit`), beberapa bug, dua suite berisi delapan test case manual, dan satu run manual "Regresi 0.3.0" yang sebagian sudah dieksekusi di database lokal yang kosong; datanya buatan, bukan hasil test sungguhan.
+Dua screenshot aplikasi desktop diambil terpisah, dari hasil build di Windows terhadap stack lokal. Screenshot lainnya dibuat otomatis dari stack lokal (Docker Compose) oleh [`tests/scripts/screenshots.ts`](tests/scripts/screenshots.ts): `pnpm --filter @testpulse/tests screenshots` dengan `BASE_URL=http://localhost:8080`. Skrip itu membuat user, project publik, token CI, 12 run JUnit contoh (tiga berversi 0.1.0, 0.2.0, 0.3.0; dibangun dengan helper `buildJUnit`), beberapa bug, dua suite berisi delapan test case manual, dan satu run manual "Regresi 0.3.0" yang sebagian sudah dieksekusi di database lokal yang kosong; datanya buatan, bukan hasil test sungguhan.
 
 ## Fitur Tahap 2: hasil test dan deteksi flaky
 
@@ -163,6 +166,33 @@ node scripts/seed-dogfood-crowd.mjs                 # TP_BASE_URL (default produ
 
 Jalankan skrip **setelah deploy `0.5.0`** (urutannya: CI hijau, deploy, lalu skrip). Di PowerShell: `$env:TP_EMAIL = "..."; $env:TP_PASSWORD = Read-Host "Password"`, lalu `node scripts/seed-dogfood-crowd.mjs`. Laporan yang masuk dari pengunjung ditriase pemilik repo di `/p/testpulse/cycles/1`. Langkah di production ada di [docs/deploy.md](docs/deploy.md).
 
+## Fitur Tahap 6: aplikasi desktop
+
+**TestPulse Desktop** duduk di system tray dan memeriksa project Anda setiap 60 detik (bisa diatur 30 sampai 900).
+
+- **Notifikasi**: CI gagal, CI kembali hijau (hanya saat status di branch utama berubah), test flaky baru, dan laporan crowd baru untuk tester dan admin. Klik notifikasi membuka halamannya di browser. Lebih dari tiga kejadian sejenis digabung, dan notifikasi bisa dijeda satu jam.
+- **Tray**: ikon hijau, merah, atau abu-abu, titik bila ada laporan menunggu triase, dan satu baris per project, mis. "● Toko Demo · main: gagal 3 test · 2 flaky · 1 laporan".
+- **Masuk tanpa password di aplikasi**: aplikasi menampilkan kode, Anda menyetujuinya di browser. Token yang didapat hanya bisa membaca kejadian dan ringkasan, disimpan terenkripsi, dan bisa dicabut di halaman **Akun** ([ADR 0008](docs/adr/0008-desktop-device-login-feed-kejadian-dan-pengamanan-electron.md)).
+- **Tidak ada kejadian hilang**: kejadian selama laptop mati tetap datang saat aplikasi dibuka lagi (sampai 30 hari).
+
+### Memasang
+
+Unduh dari [GitHub Releases](https://github.com/Safeqq/testpulse/releases/latest). Installer dibuat tanpa sertifikat berbayar, jadi OS memberi peringatan **sekali** saat pertama dibuka. Cocokkan dulu berkasnya dengan `SHA256SUMS` di halaman rilis bila ingin memastikan asalnya.
+
+| OS | Berkas | Saat pertama dibuka |
+|---|---|---|
+| Windows | `.exe` | "Windows protected your PC": klik **More info**, lalu **Run anyway** |
+| macOS (Apple Silicon: `arm64`, Intel: `x64`) | `.dmg` | Buka sekali lalu tutup peringatannya; kemudian **System Settings → Privacy & Security → Open Anyway**. Di macOS 14 ke bawah: klik kanan aplikasi, **Open** |
+| Linux | `.AppImage` | `chmod +x` lalu jalankan. Tray butuh dukungan AppIndicator (di GNOME lewat ekstensi) |
+
+### Mengembangkan
+
+```bash
+pnpm --filter @testpulse/shared build
+pnpm --filter @testpulse/desktop dev              # Electron dengan hot reload; isi Base URL http://localhost:8080 di Pengaturan
+pnpm --filter @testpulse/desktop run pack         # aplikasi terpaket di apps/desktop/release ("run" wajib)
+```
+
 ## Highlights untuk recruiter
 
 - **Matriks otorisasi dibangkitkan dari data.** [`authorization-matrix.ts`](tests/api/authorization-matrix.ts) mendefinisikan 6 aktor x endpoint yang terikat project (baris tabel spec bagian 7), dan [`authorization.spec.ts`](tests/api/authorization.spec.ts) menghasilkan satu test per kombinasi. Menambah role atau endpoint berarti menambah baris data.
@@ -190,6 +220,9 @@ Jalankan skrip **setelah deploy `0.5.0`** (urutannya: CI hijau, deploy, lalu skr
 - **Crowdtesting tanpa membuka project privat.** Cycle publik punya visibilitas sendiri; matriks otorisasi kedua (anonim, login bukan peserta, peserta aktif, keluar, dikeluarkan, anggota project) dan matriks tim membuktikan batasnya, dan sengaja menjadikan `crowd:read` aksi baca publik langsung menggagalkan sel matriks.
 - **Konten dari pihak luar inert.** Laporan berisi `<script>`, `<img onerror>`, link `javascript:`, gambar eksternal, dan heading yang meniru status tim dibuktikan inert di halaman triase, bug yang dibuat, dan laporan pelapor, di tiga browser di bawah gate CSP; email pelapor tidak pernah ada di respons mana pun.
 - **Anti-spam dan triase tahan race condition.** 9 laporan menunggu + 5 kiriman paralel menghasilkan tepat 1 yang lolos (kunci advisory per pengguna untuk batas lintas cycle), dan dua penerimaan bersamaan menghasilkan tepat satu bug (Postgres asli).
+- **Aplikasi desktop diuji sampai paketnya.** Playwright menjalankan Electron terhadap stack sungguhan (device login lintas browser, notifikasi, API mati lalu pulih), dan aplikasi terpaket di-smoke di Windows, macOS, dan Ubuntu pada setiap push. Logika intinya punya mutation score 100%.
+- **Notifikasi yang tidak bohong.** Kejadian ditulis di transaksi penyebabnya, dan upload paralel ke satu branch dibuktikan menghasilkan urutan gagal dan pulih yang berselang-seling di Postgres asli.
+- **Token dengan hak sekecil mungkin.** Seluruh matriks otorisasi diputar ulang dengan token desktop milik pemilik project untuk membuktikan ia tidak lebih berkuasa daripada pengunjung anonim di luar endpoint desktop.
 - **Dokumentasi QA nyata**: strategi test (termasuk apa yang sengaja tidak diuji), test plan dengan rujukan ke test, dan ADR.
 
 ## Roadmap
@@ -201,22 +234,24 @@ Jalankan skrip **setelah deploy `0.5.0`** (urutannya: CI hijau, deploy, lalu skr
 | **3** | Bug tracker (bug dari test yang gagal), deteksi regresi antar versi, visual regression, k6 untuk bug dan perbandingan | ✅ Selesai; setelah deploy, `/p/testpulse` menampilkan run berversi `0.3.0` |
 | **4** | Test case management dan test run manual (snapshot, eksekusi per langkah, bug dari case gagal), kolom Manual di halaman Versi, mutation testing (StrykerJS) | ✅ Selesai; setelah deploy, `/p/testpulse` berisi test case manual TestPulse dan run berversi `0.4.0` |
 | **5** | Crowdtesting: test cycle publik, crowd tester mengirim bug, triase menjadi bug, reputasi dan leaderboard (aplikasi berupa link, tanpa pembayaran) | ✅ Selesai; setelah deploy dan skrip seed, `/crowd` menampilkan cycle "Uji TestPulse 0.5.0" |
-| 6 | Aplikasi desktop Electron (notifikasi build gagal, tray) yang diuji dengan Playwright | Berikutnya |
+| **6** | Aplikasi desktop Electron (notifikasi CI, flaky, dan crowd; tray; device login) yang diuji dengan Playwright dan smoke di tiga OS | ✅ Selesai; installer ada di GitHub Releases setelah tag `desktop-v0.6.0` dibuat |
 
-Setiap tahap melewati siklus spec, rencana implementasi, lalu implementasi. Spec: [tahap 1](docs/superpowers/specs/2026-10-23-testpulse-tahap1-design.md), [tahap 2](docs/superpowers/specs/2026-10-28-testpulse-tahap2-design.md), [tahap 3](docs/superpowers/specs/2026-11-04-testpulse-tahap3-design.md), [tahap 4](docs/superpowers/specs/2026-11-08-testpulse-tahap4-design.md), [tahap 5](docs/superpowers/specs/2026-11-16-testpulse-tahap5-design.md).
+Setiap tahap melewati siklus spec, rencana implementasi, lalu implementasi. Spec: [tahap 1](docs/superpowers/specs/2026-10-23-testpulse-tahap1-design.md), [tahap 2](docs/superpowers/specs/2026-10-28-testpulse-tahap2-design.md), [tahap 3](docs/superpowers/specs/2026-11-04-testpulse-tahap3-design.md), [tahap 4](docs/superpowers/specs/2026-11-08-testpulse-tahap4-design.md), [tahap 5](docs/superpowers/specs/2026-11-16-testpulse-tahap5-design.md), [tahap 6](docs/superpowers/specs/2026-11-30-testpulse-tahap6-design.md).
 
 ## Arsitektur
 
-Modular monolith: satu API Fastify + PostgreSQL, SPA React, dan paket bersama untuk schema. Alasannya ada di [ADR 0001](docs/adr/0001-modular-monolith.md); model sesi di [ADR 0002](docs/adr/0002-cookie-session.md); pilihan Tailwind + shadcn dan kendala CSP di [ADR 0003](docs/adr/0003-tailwind-shadcn.md); ingest sinkron dan definisi flaky di [ADR 0004](docs/adr/0004-ingest-sinkron-dan-definisi-flaky.md); urutan versi, definisi regresi, dan Markdown aman di [ADR 0005](docs/adr/0005-perbandingan-versi-dan-markdown-aman.md); run manual (snapshot, JSONB, saran status, versi manual-saja) dan mutation testing di [ADR 0006](docs/adr/0006-run-manual-snapshot-dan-mutation-testing.md).
+Modular monolith: satu API Fastify + PostgreSQL, SPA React, dan paket bersama untuk schema. Alasannya ada di [ADR 0001](docs/adr/0001-modular-monolith.md); model sesi di [ADR 0002](docs/adr/0002-cookie-session.md); pilihan Tailwind + shadcn dan kendala CSP di [ADR 0003](docs/adr/0003-tailwind-shadcn.md); ingest sinkron dan definisi flaky di [ADR 0004](docs/adr/0004-ingest-sinkron-dan-definisi-flaky.md); urutan versi, definisi regresi, dan Markdown aman di [ADR 0005](docs/adr/0005-perbandingan-versi-dan-markdown-aman.md); run manual (snapshot, JSONB, saran status, versi manual-saja) dan mutation testing di [ADR 0006](docs/adr/0006-run-manual-snapshot-dan-mutation-testing.md); crowdtesting di [ADR 0007](docs/adr/0007-crowdtesting-visibilitas-privasi-dan-anti-spam.md); device login, feed kejadian, dan pengamanan Electron di [ADR 0008](docs/adr/0008-desktop-device-login-feed-kejadian-dan-pengamanan-electron.md).
 
 ```mermaid
 flowchart LR
   B[Browser] -->|"/ (statis)"| W["Web: React + Vite SPA"]
   B -->|"/api/*"| P["Proxy satu-origin<br/>nginx (lokal) / Pages Function (production)"]
+  T["TestPulse Desktop<br/>(Electron, tray)"] -->|"token hanya-baca, polling"| P
   P --> A["API: Fastify + TypeScript"]
   A --> D[("PostgreSQL")]
   S["packages/shared<br/>schema Zod, tipe, kode error"] -. dipakai .-> W
   S -. dipakai .-> A
+  S -. dipakai .-> T
 ```
 
 | Bagian | Teknologi | Production |
@@ -224,6 +259,7 @@ flowchart LR
 | API | Fastify, Drizzle ORM, Zod | Render (Docker, free tier; ada cold start sekitar 30 sampai 60 detik setelah idle) |
 | Web | React, Vite, React Router, Tailwind CSS v4, shadcn/ui | Cloudflare Pages (+ Pages Function untuk `/api/*`) |
 | Database | PostgreSQL | Neon (free) |
+| Desktop | Electron, electron-vite, React, electron-builder | GitHub Releases (Windows, macOS, Linux) |
 
 Browser hanya melihat satu origin sehingga cookie sesi `HttpOnly` aman dan first-party.
 
@@ -233,19 +269,21 @@ Seluruh lapisan berjalan otomatis di [CI](.github/workflows/ci.yml); detail dan 
 
 | Lapisan | Tool | Lokasi |
 |---|---|---|
-| Unit (coverage domain >= 80%) | Vitest | `packages/shared/src`, `apps/api/src`, `apps/web/src`, `packages/reporter/src` |
+| Unit (coverage domain >= 80%) | Vitest | `packages/shared/src`, `apps/api/src`, `apps/web/src`, `packages/reporter/src`, `apps/desktop/src` |
 | Integration (Postgres asli) | Vitest + Testcontainers | `apps/api/test/integration` |
 | API + matriks otorisasi | Playwright `request` | `tests/api` |
-| Contract (web dan reporter sebagai consumer) | Pact JS | `apps/web/test/contract`, `packages/reporter/test/contract`, `apps/api/test/contract` |
+| Contract (web, reporter, dan desktop sebagai consumer) | Pact JS | `apps/web/test/contract`, `packages/reporter/test/contract`, `apps/desktop/test/contract`, `apps/api/test/contract` |
 | E2E (3 browser) + aksesibilitas dua tema + gate CSP | Playwright (POM) + axe | `tests/e2e`, `tests/pages`, `tests/support` |
+| E2E desktop (Electron terhadap stack Docker) | Playwright `_electron` | `tests/desktop` |
+| Smoke aplikasi terpaket (Windows, macOS, Ubuntu) | Playwright `_electron` + API tiruan | `apps/desktop/test/smoke` |
 | Proxy dan paritas header | Vitest | `apps/web/test/functions` |
 | Visual regression (12 halaman, dua tema, desktop dan HP) | Playwright `toHaveScreenshot()` di container resmi | `tests/visual`, `scripts/visual.sh` |
-| Performa (gate p95 upload dan baca, termasuk bug, versi, perbandingan, case, run manual, dan crowdtesting) | k6 | `tests/perf` |
-| Mutation testing (domain, skor >= 80, mingguan) | StrykerJS | `apps/api/stryker.config.mjs`, `packages/shared/stryker.config.mjs`, `.github/workflows/mutation.yml` |
-| Security (0 temuan High, termasuk halaman crowd) | OWASP ZAP, `pnpm audit`, Dependabot | `tests/security`, `.github/` |
+| Performa (gate p95 upload dan baca, termasuk bug, versi, perbandingan, case, run manual, crowdtesting, dan feed desktop) | k6 | `tests/perf` |
+| Mutation testing (domain, skor >= 80, mingguan) | StrykerJS | `apps/api/stryker.config.mjs`, `packages/shared/stryker.config.mjs`, `apps/desktop/stryker.config.mjs`, `.github/workflows/mutation.yml` |
+| Security (0 temuan High, termasuk halaman crowd dan `/connect`) | OWASP ZAP, `pnpm audit`, Dependabot | `tests/security`, `.github/` |
 | Smoke production (`@smoke`, read-only; termasuk dashboard `/p/testpulse`) | Playwright | `tests/smoke` |
 
-Jumlah test per lapisan (snapshot per commit `11f04b7`, 2026-11-24; bisa bergeser) ada di [TEST_STRATEGY.md](docs/TEST_STRATEGY.md#jumlah-test-snapshot-per-commit-11f04b7-2026-11-24).
+Jumlah test per lapisan (snapshot per commit `612892d`, 2026-12-23; bisa bergeser) ada di [TEST_STRATEGY.md](docs/TEST_STRATEGY.md#jumlah-test-snapshot-per-commit-612892d-2026-12-23).
 
 ## Menjalankan secara lokal
 
@@ -281,13 +319,13 @@ Variabel lingkungan API: `DATABASE_URL`, `APP_ORIGIN`, `COOKIE_SECURE`, `PORT`, 
 ```bash
 pnpm lint && pnpm typecheck                      # lint dan typecheck
 
-pnpm test:unit                                   # unit: shared, api, web (proxy + paritas header), reporter, dan helper tests/
+pnpm test:unit                                   # unit: shared, api, web (proxy + paritas header), reporter, desktop, dan helper tests/
 pnpm --filter @testpulse/api exec vitest run --project unit --coverage   # unit API + gate coverage domain
 
 pnpm test:int                                    # integration (butuh Docker untuk Testcontainers)
-pnpm test:contract                               # contract: consumer (web, reporter) lalu provider (API); butuh Docker
+pnpm test:contract                               # contract: consumer (web, reporter, desktop) lalu provider (API); butuh Docker
 pnpm test:visual                                 # visual regression di container Playwright (butuh Docker dan stack Compose hidup); :update bila perubahan disengaja
-pnpm test:mutation                               # mutation testing (StrykerJS) shared lalu api; api sekitar 21 menit; gagal bila skor < 80
+pnpm test:mutation                               # mutation testing (StrykerJS) shared, desktop, dan api; api paling lama (sekitar 21 menit); gagal bila skor < 80
 ```
 
 Test API dan E2E berjalan terhadap stack yang sudah hidup. Cara paling mirip CI: jalankan Compose (Opsi A), lalu arahkan `BASE_URL` ke sana.
@@ -301,6 +339,8 @@ pnpm --filter @testpulse/tests test:api          # API test + matriks otorisasi
 pnpm --filter @testpulse/tests test:e2e          # E2E semua browser + axe
 pnpm --filter @testpulse/tests exec playwright test --project e2e-chromium   # satu browser
 pnpm --filter @testpulse/tests test:security     # unit test untuk gate ZAP
+pnpm --filter @testpulse/desktop build && pnpm --filter @testpulse/tests test:desktop   # E2E desktop (satu test menghentikan container api sebentar)
+pnpm --filter @testpulse/desktop run pack && pnpm --filter @testpulse/desktop test:smoke   # smoke aplikasi terpaket, tanpa stack
 ```
 
 Tanpa `BASE_URL`, Playwright menyalakan `pnpm dev` sendiri (butuh Postgres seperti Opsi B, termasuk perintah `docker run` di atas).
@@ -308,11 +348,11 @@ Tanpa `BASE_URL`, Playwright menyalakan `pnpm dev` sendiri (butuh Postgres seper
 **Performa (k6)**, terhadap stack Compose yang hidup (sama dengan job `perf` di [ci.yml](.github/workflows/ci.yml); image `grafana/k6` dijalankan di jaringan Compose):
 
 ```bash
-BASE_URL=http://localhost:8080 node tests/perf/setup.mjs      # user, project, token, 55 run berversi, 120 bug, 12 suite dengan 240 case manual, satu run manual 200 case, dan 25 cycle crowd dengan 200 tester dan 1000 laporan diterima (state di tests/perf/.state, tidak masuk git)
+BASE_URL=http://localhost:8080 node tests/perf/setup.mjs      # user, project, token, 55 run berversi, 120 bug, 12 suite dengan 240 case manual, satu run manual 200 case, 25 cycle crowd dengan 200 tester dan 1000 laporan diterima, dan 20 token desktop (state di tests/perf/.state, tidak masuk git)
 mkdir -p perf-results
 docker run --rm --network testpulse_default -v "$PWD/tests/perf:/scripts:ro" -v "$PWD/perf-results:/results" \
   grafana/k6:1.3.0 run /scripts/ingest.js -e BASE_URL=http://web:8080 --summary-export /results/ingest-summary.json
-# ganti ingest.js dengan read.js untuk skenario baca (stats, runs, flaky, bugs, compare, compare?groups=none, versions, cases, manual-runs/:number, manual-runs/:number/cases, dan crowd: cycles, cycles/:id, known-issues, leaderboard)
+# ganti ingest.js dengan read.js untuk skenario baca (stats, runs, flaky, bugs, compare, compare?groups=none, versions, cases, manual-runs/:number, manual-runs/:number/cases, crowd: cycles, cycles/:id, known-issues, leaderboard, dan desktop: feed, summary)
 ```
 
 **OWASP ZAP baseline** (terhadap stack Compose yang hidup; sama dengan job `zap` di [ci.yml](.github/workflows/ci.yml)):
@@ -324,7 +364,7 @@ docker run --rm --network testpulse_default -v "$PWD/zap:/zap/wrk:rw" \
   zap-baseline.py -t http://web:8080 -J report.json -r report.html -I
 node tests/security/check-zap-report.mjs zap/report.json   # gagal jika ada temuan High
 # halaman crowd (seperti job CI): BASE_URL=http://localhost:8080 node tests/security/seed-crowd.mjs mencetak cycle_id=<id>,
-# lalu ulangi zap-baseline.py dengan -t http://web:8080/crowd, /crowd/c/<id>, dan /crowd/leaderboard (-m 1)
+# lalu ulangi zap-baseline.py dengan -t http://web:8080/crowd, /crowd/c/<id>, /crowd/leaderboard, dan /connect (-m 1)
 ```
 
 **Smoke production** (hanya membaca; butuh akun smoke di production, lihat [docs/deploy.md](docs/deploy.md)):
@@ -338,14 +378,16 @@ BASE_URL=https://<url-production> SMOKE_EMAIL=... SMOKE_PASSWORD=... SMOKE_PUBLI
 
 ```
 apps/
-  api/            Fastify + Drizzle; src/modules/{auth,projects,invitations,tokens,results,bugs,manual}, test/{integration,contract}
+  api/            Fastify + Drizzle; src/modules/{auth,projects,invitations,tokens,results,bugs,manual,crowd,devices,notifications}, test/{integration,contract}
   web/            React + Vite SPA; functions/ (Cloudflare Pages Function), test/{contract,functions}
+  desktop/        Aplikasi tray Electron; src/{core,main,preload,renderer}, test/{contract,smoke}
 packages/
   shared/         Schema Zod, tipe, enum role, kode error
   reporter/       CLI testpulse-report: menggabungkan dan mengunggah laporan JUnit
 tests/
   api/            Playwright request + matriks otorisasi
   e2e/ pages/     Playwright E2E dan Page Object Model
+  desktop/        E2E aplikasi desktop (Electron) terhadap stack Docker
   visual/         Regresi visual (screenshot, baseline di __screenshots__); jalankan lewat pnpm test:visual (Docker)
   smoke/          Smoke test production (@smoke)
   perf/           Skenario k6 (ingest, read) dan penyiapan datanya (termasuk data manual)
@@ -354,7 +396,7 @@ tests/
   scripts/        Skrip bantu (screenshot dokumentasi), bukan test
 docs/
   TEST_STRATEGY.md   test-plans/   adr/   images/ (screenshot)   deploy.md   superpowers/ (spec dan rencana)
-.github/          Workflow CI dan deploy, Dependabot
+.github/          Workflow CI, deploy, dan rilis desktop, Dependabot
 scripts/          visual.sh: regresi visual di container Playwright resmi; seed-dogfood-manual.mjs: test case manual TestPulse sendiri; seed-dogfood-crowd.mjs: cycle crowdtesting TestPulse sendiri
 docker-compose.yml  render.yaml
 ```
@@ -366,8 +408,9 @@ Production memakai layanan gratis (Neon, Render, Cloudflare Pages) dan di-deploy
 ## Keterbatasan yang diketahui
 
 - Render free tier tidur saat idle; request pertama bisa lambat sekitar 30 sampai 60 detik.
-- Tahap 1 sengaja tidak memuat reset password, verifikasi email, dan OAuth/2FA. Tahap 2 hanya menerima JUnit XML dan tidak memuat notifikasi, lampiran test, atau mute test flaky; hanya 200 run terbaru per project yang disimpan. Tahap 3 tidak memuat notifikasi email, mention, lampiran bug (hanya link), integrasi GitHub Issues, atau perubahan status bug otomatis. Tahap 4 tidak memuat suite bertingkat, langkah bersama, case berparameter, riwayat versi case, impor/ekspor (CSV, TestRail), lampiran hasil, kloning atau penjadwalan run, atau perubahan status case otomatis dari hasil CI. Tahap 5 tidak memuat pembayaran atau hadiah, upload berkas bukti (hanya link), undangan privat ke cycle, notifikasi email, banding triase selain lewat komentar, moderasi spam berbasis konten, leaderboard per periode, atau profil tester yang bisa diedit.
+- Tahap 1 sengaja tidak memuat reset password, verifikasi email, dan OAuth/2FA. Tahap 2 hanya menerima JUnit XML dan tidak memuat notifikasi, lampiran test, atau mute test flaky; hanya 200 run terbaru per project yang disimpan. Tahap 3 tidak memuat notifikasi email, mention, lampiran bug (hanya link), integrasi GitHub Issues, atau perubahan status bug otomatis. Tahap 4 tidak memuat suite bertingkat, langkah bersama, case berparameter, riwayat versi case, impor/ekspor (CSV, TestRail), lampiran hasil, kloning atau penjadwalan run, atau perubahan status case otomatis dari hasil CI. Tahap 5 tidak memuat pembayaran atau hadiah, upload berkas bukti (hanya link), undangan privat ke cycle, notifikasi email, banding triase selain lewat komentar, moderasi spam berbasis konten, leaderboard per periode, atau profil tester yang bisa diedit. Tahap 6 tidak memuat code signing berbayar, auto-update, notifikasi instan (SSE), atau mengubah data dari desktop.
+- Notifikasi desktop datang paling lambat satu interval polling (60 detik bawaan) setelah kejadian, dan lebih lama bila server baru saja tidak terjangkau.
 - Leaderboard crowdtesting global di-cache 30 detik; posisi Anda sendiri selalu dihitung segar. Direktori `/crowd` menampilkan nama project yang membuka cycle walau project itu privat (isinya tetap tertutup).
 - Unggahan diproses sinkron (ADR 0004): laporan sangat besar (mendekati 5 MB) memegang request lebih lama, terutama setelah cold start Render.
-- Mutation testing hanya mencakup kode domain `apps/api` dan `packages/shared`, berjalan mingguan (bukan per push), dan laporan di Pages berasal dari run sukses terakhir; di `apps/api` ia memakai runner `command` sehingga satu run penuh sekitar 21 menit.
+- Mutation testing hanya mencakup kode domain `apps/api`, `packages/shared`, dan logika inti `apps/desktop`, berjalan mingguan (bukan per push), dan laporan di Pages berasal dari run sukses terakhir; di `apps/api` ia memakai runner `command` sehingga satu run penuh sekitar 21 menit.
 - Hal yang sengaja tidak diuji (performa free tier, mutation testing untuk web dan reporter, dan lainnya) beserta alasannya: [TEST_STRATEGY.md bagian 6](docs/TEST_STRATEGY.md#6-sengaja-tidak-diuji-dan-alasannya).

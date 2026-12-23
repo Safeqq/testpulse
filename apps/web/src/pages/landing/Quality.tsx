@@ -9,22 +9,22 @@ const REPO = "https://github.com/Safeqq/testpulse";
 const TIERS = [
   { label: "Smoke test production", detail: "Dijalankan setelah setiap deploy", width: "sm:w-[56%]", tint: "bg-primary/5" },
   { label: "OWASP ZAP", detail: "Pemindaian keamanan baseline", width: "sm:w-[63%]", tint: "bg-primary/10" },
-  { label: "E2E 3 browser + aksesibilitas", detail: "Chromium, Firefox, WebKit, dua tema", width: "sm:w-[72%]", tint: "bg-primary/15" },
+  { label: "E2E 3 browser + desktop + aksesibilitas", detail: "Chromium, Firefox, WebKit, Electron, dua tema", width: "sm:w-[72%]", tint: "bg-primary/15" },
   { label: "API + matriks otorisasi", detail: "Setiap aktor (role, non-anggota, anonim) terhadap endpoint project", width: "sm:w-[80%]", tint: "bg-primary/20" },
-  { label: "Contract (Pact)", detail: "Web dan API sepakat soal bentuk data", width: "sm:w-[88%]", tint: "bg-primary/25" },
+  { label: "Contract (Pact)", detail: "Web, desktop, reporter, dan API sepakat soal bentuk data", width: "sm:w-[88%]", tint: "bg-primary/25" },
   { label: "Integration (Postgres asli)", detail: "Database sungguhan, bukan mock", width: "sm:w-[94%]", tint: "bg-primary/30" },
   { label: "Unit", detail: "Aturan domain, schema, dan utilitas", width: "sm:w-full", tint: "bg-primary/35" },
 ] as const;
 
 // Snapshot dari docs/TEST_STRATEGY.md (bagian "Jumlah test"); jangan diubah tanpa memperbarui dokumen itu.
 const SNAPSHOT = {
-  commit: "11f04b7",
-  date: "24 November 2026",
+  commit: "612892d",
+  date: "23 Desember 2026",
   rows: [
-    { label: "Integration", value: "484" },
-    { label: "API + otorisasi", value: "878" },
-    { label: "Contract (consumer)", value: "141" },
-    { label: "E2E per browser", value: "341" },
+    { label: "Integration", value: "519" },
+    { label: "API + otorisasi", value: "1059" },
+    { label: "Contract (consumer)", value: "161" },
+    { label: "E2E per browser", value: "352" },
   ],
 } as const;
 
@@ -86,8 +86,9 @@ export function Quality() {
               ))}
             </dl>
             <p className="mt-3 text-xs text-muted-foreground">
-              Mutation score kode domain (gate 80%): 100% di <code className="font-mono">packages/shared</code> dan{" "}
-              <code className="font-mono">apps/api</code>; mutan setara yang dikecualikan dicatat satu per satu.
+              Mutation score kode domain (gate 80%): 100% di <code className="font-mono">packages/shared</code>,{" "}
+              <code className="font-mono">apps/api</code>, dan logika inti{" "}
+              <code className="font-mono">apps/desktop</code>; mutan setara yang dikecualikan dicatat satu per satu.
             </p>
             <p className="mt-3 text-xs text-muted-foreground">
               Snapshot per commit {SNAPSHOT.commit}, {SNAPSHOT.date}; akan bergeser seiring pengembangan. Angka

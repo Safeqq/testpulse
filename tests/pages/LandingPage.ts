@@ -8,7 +8,8 @@ export type FeatureSlug =
   | "dashboard"
   | "bug-tracker"
   | "manual-tests"
-  | "crowdtesting";
+  | "crowdtesting"
+  | "desktop";
 
 /** Landing page `/` untuk pengunjung anonim. */
 export class LandingPage {

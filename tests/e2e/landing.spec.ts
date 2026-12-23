@@ -15,7 +15,7 @@ const QUALITY_LINKS: Record<QualityLink, string> = {
   strategy: "https://github.com/Safeqq/testpulse/blob/main/docs/TEST_STRATEGY.md",
 };
 
-const AVAILABLE: FeatureSlug[] = ["projects", "team", "invitations", "dashboard", "bug-tracker", "manual-tests", "crowdtesting"];
+const AVAILABLE: FeatureSlug[] = ["projects", "team", "invitations", "dashboard", "bug-tracker", "manual-tests", "crowdtesting", "desktop"];
 
 test.describe("Landing page", () => {
   test("pengunjung anonim melihat semua bagian di /, tanpa dialihkan", async ({ page }) => {
@@ -27,6 +27,7 @@ test.describe("Landing page", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pantau kesehatan testing tim Anda di satu tempat.");
     await expect(landing.hero).toContainText("test manual");
     await expect(landing.hero).toContainText("crowdtesting");
+    await expect(landing.hero).toContainText("notifikasi desktop");
     await expect(landing.hero.getByText("Pratinjau", { exact: true })).toBeVisible();
     for (const section of [landing.features, landing.howItWorks, landing.quality, landing.roadmap, landing.footer]) {
       await expect(section).toBeVisible();
@@ -53,7 +54,7 @@ test.describe("Landing page", () => {
     const landing = new LandingPage(page);
     await landing.goto();
     // Skor mutation sama dengan snapshot di docs/TEST_STRATEGY.md (final review: klaim 100% untuk api tidak lagi benar).
-    await expect(landing.quality).toContainText("Mutation score kode domain (gate 80%): 100% di packages/shared dan apps/api");
+    await expect(landing.quality).toContainText("Mutation score kode domain (gate 80%): 100% di packages/shared, apps/api, dan logika inti apps/desktop");
 
     for (const [name, href] of Object.entries(QUALITY_LINKS) as Array<[QualityLink, string]>) {
       const link = landing.qualityLink(name);
@@ -64,7 +65,7 @@ test.describe("Landing page", () => {
     }
   });
 
-  test("tidak ada lagi badge Segera; semua fitur termasuk crowdtesting sudah tersedia", async ({ page }) => {
+  test("tidak ada lagi badge Segera; semua fitur termasuk aplikasi desktop sudah tersedia", async ({ page }) => {
     const landing = new LandingPage(page);
     await landing.goto();
 
@@ -77,6 +78,7 @@ test.describe("Landing page", () => {
     await expect(landing.feature("dashboard")).toContainText("perbandingan versi");
     await expect(landing.feature("manual-tests")).toContainText("Test case manual");
     await expect(landing.feature("crowdtesting")).toContainText("Crowdtesting");
+    await expect(landing.feature("desktop")).toContainText("Aplikasi desktop");
   });
 
   test("roadmap memuat tahap 1 sampai 6 dan footer tanpa atribusi pembuat", async ({ page }) => {
@@ -90,7 +92,8 @@ test.describe("Landing page", () => {
     await expect(landing.roadmap.getByRole("listitem").filter({ hasText: "Tahap 3" })).toContainText("Live");
     await expect(landing.roadmap.getByRole("listitem").filter({ hasText: "Tahap 4" })).toContainText("Live");
     await expect(landing.roadmap.getByRole("listitem").filter({ hasText: "Tahap 5" })).toContainText("Live");
-    await expect(landing.roadmap.getByRole("listitem").filter({ hasText: "Tahap 6" })).toContainText("Berikutnya");
+    await expect(landing.roadmap.getByRole("listitem").filter({ hasText: "Tahap 6" })).toContainText("Live");
+    await expect(landing.roadmap).not.toContainText("Berikutnya");
     await expect(landing.footer).toContainText("TestPulse");
     await expect(landing.footer).not.toContainText("Dibuat oleh");
     await expect(landing.footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(

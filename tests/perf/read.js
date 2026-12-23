@@ -1,10 +1,10 @@
 // k6 scenario "read": 10 VUs x 30 s reading a public project holding >= 50 versioned runs and >= 100 bugs:
 // stats, runs, flaky (Tahap 2); bugs, compare (default pair and summary-only), versions (Tahap 3); manual cases, manual run
 // detail, manual run cases and versions with a Manual column (Tahap 4); the public crowdtesting directory, a cycle, its
-// known issues and the global leaderboard (Tahap 5).
+// known issues and the global leaderboard (Tahap 5); the desktop feed and summary with a desktop token (Tahap 6).
 //   k6 run /scripts/read.js -e BASE_URL=http://web:8080
-// Needs tests/perf/.state/state.json (see setup.mjs: also holds manualRunNumber and crowdCycleIds). The read project is public, so no
-// credentials are sent.
+// Needs tests/perf/.state/state.json (see setup.mjs: also holds manualRunNumber, crowdCycleIds and the desktop tokens). The read project is
+// public, so only the desktop requests send credentials.
 import http from "k6/http";
 import { check } from "k6";
 
@@ -64,9 +64,22 @@ const REQUESTS = [
   ...CROWD_ENDPOINTS.map((e) => ({ ...e, url: `${BASE_URL}/api/v1/crowd/${e.path}` })),
 ];
 
+// Tahap 6: what every connected desktop app polls. Tokens rotate over the VUs and iterations; the cursor predates the seeded
+// runs, so the feed really has to read events.
+const DESKTOP_REQUESTS = [
+  {
+    name: "desktop feed",
+    url: `${BASE_URL}/api/v1/desktop/feed?cursor=${encodeURIComponent(state.desktopCursor)}`,
+    ok: (body) => Array.isArray(body.events) && body.events.length > 0 && body.nextCursor.length > 0,
+  },
+  { name: "desktop summary", url: `${BASE_URL}/api/v1/desktop/summary`, ok: (body) => body.projects.length >= 1 },
+];
+
 export default function () {
-  for (const { name, url, ok } of REQUESTS) {
-    const res = http.get(url, { tags: { name: `GET ${name}` } });
+  const token = state.desktopTokens[(__VU + __ITER) % state.desktopTokens.length];
+  const requests = [...REQUESTS, ...DESKTOP_REQUESTS.map((e) => ({ ...e, headers: { authorization: `Bearer ${token}` } }))];
+  for (const { name, url, ok, headers = {} } of requests) {
+    const res = http.get(url, { headers, tags: { name: `GET ${name}` } });
     check(res, { [`${name} returns 200`]: (r) => r.status === 200 });
     if (ok) {
       check(res, {

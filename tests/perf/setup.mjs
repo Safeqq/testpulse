@@ -10,9 +10,11 @@
 //   - crowd project (public): Tahap 5 crowdtesting data for the /crowd read endpoints: CROWD_CYCLES (>= 20) open cycles,
 //     CROWD_TESTERS (>= 200) crowd testers (each joins two cycles) and CROWD_REPORTS (>= 1000) reports, all accepted by
 //     the team, spread evenly over the cycles and testers
+//   - Tahap 6: DESKTOP_TOKENS (20) desktop tokens from the real device login, split over two members of the read project
+//     (at most 10 active tokens per user), plus a feed cursor taken before the seeding, so /desktop/feed returns events
 //   - ingest project: receives the uploads of ingest.js, with INGEST_TOKENS tokens (one per VU, round-robin) so the
 //     per-token upload limit (INGEST_RATE_LIMIT_MAX per hour) is never reached: the perf run must have no 429s
-// Writes slug + tokens + manualRunNumber + crowdCycleIds to tests/perf/.state/state.json (gitignored) which the k6 scripts read with open().
+// Writes slug + tokens + manualRunNumber + crowdCycleIds + desktopTokens + desktopCursor to tests/perf/.state/state.json (gitignored) which the k6 scripts read with open().
 // Tokens and the password are never printed.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -34,6 +36,8 @@ const INGEST_TOKENS = Number(process.env.INGEST_TOKENS ?? 5);
 const CROWD_CYCLES = Number(process.env.CROWD_CYCLES ?? 25);
 const CROWD_TESTERS = Number(process.env.CROWD_TESTERS ?? 200);
 const CROWD_REPORTS = Number(process.env.CROWD_REPORTS ?? 1000);
+const DESKTOP_TOKENS = 20;
+const DESKTOP_TOKENS_PER_USER = 10;
 const STATE_FILE = process.env.STATE_FILE ?? join(dirname(fileURLToPath(import.meta.url)), ".state", "state.json");
 const API = `${BASE_URL}/api/v1`;
 
@@ -278,6 +282,17 @@ async function seedCrowd(slug) {
   return cycleIds;
 }
 
+/** Connects `count` desktop apps for the user behind `call` through the device login; returns their tokens. */
+async function connectDesktops(call, count) {
+  const tokens = [];
+  for (let i = 0; i < count; i += 1) {
+    const code = await expect(await call("POST", "/devices/codes", { json: { clientName: `Perf desktop ${i + 1}` } }), 201, "device code");
+    await expect(await call("POST", `/devices/codes/${code.userCode}/approve`), 200, "approve device code");
+    tokens.push((await expect(await call("POST", "/devices/token", { json: { deviceCode: code.deviceCode } }), 200, "device token")).token);
+  }
+  return tokens;
+}
+
 const suffix = randomBytes(4).toString("hex");
 await expect(
   await api("POST", "/auth/register", {
@@ -289,6 +304,25 @@ await expect(
 
 const readSlug = await createProject(`Perf read ${suffix}`, "public");
 const seedToken = await createToken(readSlug, "perf seed");
+
+const viewer = session();
+await expect(
+  await viewer("POST", "/auth/register", {
+    json: { name: "Perf Viewer", email: `perf-viewer-${suffix}@perf.testpulse.dev`, password: randomBytes(18).toString("base64url") },
+  }),
+  201,
+  "register viewer",
+);
+const invitation = await expect(await api("POST", `/projects/${readSlug}/invitations`, { json: { role: "viewer" } }), 201, "invite viewer");
+const inviteToken = invitation.url.slice(invitation.url.lastIndexOf("/") + 1);
+await expect(await viewer("POST", `/invitations/${inviteToken}/accept`), 200, "accept invitation");
+const desktopTokens = [
+  ...(await connectDesktops(api, DESKTOP_TOKENS_PER_USER)),
+  ...(await connectDesktops(viewer, DESKTOP_TOKENS - DESKTOP_TOKENS_PER_USER)),
+];
+const headPage = await expect(await api("GET", "/desktop/feed", { headers: { authorization: `Bearer ${desktopTokens[0]}` } }), 200, "desktop feed");
+const desktopCursor = headPage.nextCursor;
+
 let lastRunId = "";
 for (let i = 0; i < SEED_RUNS; i += 1) {
   lastRunId = await upload(seedToken, readSlug, buildReport(500, i % 13), i);
@@ -304,6 +338,6 @@ const ingestTokens = [];
 for (let i = 0; i < INGEST_TOKENS; i += 1) ingestTokens.push(await createToken(ingestSlug, `perf ingest ${i + 1}`));
 
 mkdirSync(dirname(STATE_FILE), { recursive: true });
-writeFileSync(STATE_FILE, JSON.stringify({ readSlug, manualRunNumber, crowdCycleIds, ingestSlug, ingestTokens }), { mode: 0o600 });
-console.log(`perf setup done: read project "${readSlug}" with ${SEED_RUNS} versioned runs and ${SEED_BUGS} bugs (${linkedBugs} linked to failing tests), ${MANUAL_CASES} manual cases in ${MANUAL_SUITES} suites with one ${MANUAL_RUN_CASES}-case run (TR-${manualRunNumber}, ${MANUAL_EXECUTED} executed), crowd project "${crowdSlug}" with ${CROWD_CYCLES} cycles, ${CROWD_TESTERS} testers and ${CROWD_REPORTS} accepted reports, ingest project "${ingestSlug}" with ${INGEST_TOKENS} tokens`);
+writeFileSync(STATE_FILE, JSON.stringify({ readSlug, manualRunNumber, crowdCycleIds, ingestSlug, ingestTokens, desktopTokens, desktopCursor }), { mode: 0o600 });
+console.log(`perf setup done: read project "${readSlug}" with ${SEED_RUNS} versioned runs and ${SEED_BUGS} bugs (${linkedBugs} linked to failing tests), ${MANUAL_CASES} manual cases in ${MANUAL_SUITES} suites with one ${MANUAL_RUN_CASES}-case run (TR-${manualRunNumber}, ${MANUAL_EXECUTED} executed), crowd project "${crowdSlug}" with ${CROWD_CYCLES} cycles, ${CROWD_TESTERS} testers and ${CROWD_REPORTS} accepted reports, ingest project "${ingestSlug}" with ${INGEST_TOKENS} tokens, ${desktopTokens.length} desktop tokens`);
 console.log(`state written to ${STATE_FILE}`);

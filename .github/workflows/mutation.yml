@@ -31,19 +31,20 @@ jobs:
         uses: actions/cache@v4
         with:
           path: "**/reports/stryker-incremental.json"
-          key: stryker-incremental-${{ github.ref_name }}-${{ hashFiles('apps/api/src/**/*.test.ts', 'packages/shared/src/**/*.test.ts', 'apps/api/vitest.config.*', 'packages/shared/vitest.config.*') }}-${{ github.sha }}
-          restore-keys: stryker-incremental-${{ github.ref_name }}-${{ hashFiles('apps/api/src/**/*.test.ts', 'packages/shared/src/**/*.test.ts', 'apps/api/vitest.config.*', 'packages/shared/vitest.config.*') }}-
+          key: stryker-incremental-${{ github.ref_name }}-${{ hashFiles('apps/api/src/**/*.test.ts', 'packages/shared/src/**/*.test.ts', 'apps/desktop/src/**/*.test.ts', 'apps/api/vitest.config.*', 'packages/shared/vitest.config.*', 'apps/desktop/vitest.config.*') }}-${{ github.sha }}
+          restore-keys: stryker-incremental-${{ github.ref_name }}-${{ hashFiles('apps/api/src/**/*.test.ts', 'packages/shared/src/**/*.test.ts', 'apps/desktop/src/**/*.test.ts', 'apps/api/vitest.config.*', 'packages/shared/vitest.config.*', 'apps/desktop/vitest.config.*') }}-
 
-      - name: Mutation tests (api, shared)
+      - name: Mutation tests (api, shared, desktop core)
         run: pnpm test:mutation
 
       # Also when the gate failed: the report is what explains the failure.
       - name: Collect reports and write the index page
         if: ${{ always() }}
         run: |
-          mkdir -p mutation-report/api mutation-report/shared
+          mkdir -p mutation-report/api mutation-report/shared mutation-report/desktop
           cp -r apps/api/reports/mutation/. mutation-report/api/ || echo "No api report." >&2
           cp -r packages/shared/reports/mutation/. mutation-report/shared/ || echo "No shared report." >&2
+          cp -r apps/desktop/reports/mutation/. mutation-report/desktop/ || echo "No desktop report." >&2
           node .github/scripts/mutation-index.mjs mutation-report
 
       - name: Upload mutation report

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the /mutation/ landing page of the GitHub Pages site (spec Tahap 4 §9).
 //
-//   node mutation-index.mjs <dir>                 index.html linking <dir>/api/ and <dir>/shared/ with their scores,
+//   node mutation-index.mjs <dir>                 index.html linking <dir>/api/, shared/ and desktop/ with their scores,
 //                                                 read from each mutation.json; the scores also go to $GITHUB_STEP_SUMMARY.
 //   node mutation-index.mjs --placeholder <dir>   index.html saying no report is available yet (ci.yml, when there is
 //                                                 no successful mutation.yml run or its artifact cannot be downloaded).
@@ -13,6 +13,7 @@ import { join } from "node:path";
 const PACKAGES = [
   { dir: "api", name: "@testpulse/api", scope: "kode domain apps/api" },
   { dir: "shared", name: "@testpulse/shared", scope: "logika packages/shared" },
+  { dir: "desktop", name: "@testpulse/desktop", scope: "logika inti apps/desktop (src/core)" },
 ];
 
 // Same formula as Stryker's "% Mutation score (total)": compile and runtime errors and ignored mutants do not count.

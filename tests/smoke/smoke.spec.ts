@@ -58,6 +58,12 @@ test.describe("Smoke production", { tag: "@smoke" }, () => {
     await expect(login.password).toBeVisible();
   });
 
+  test("/connect mengarahkan pengunjung anonim ke halaman masuk", async ({ page }) => {
+    await page.goto("/connect");
+    await expect(page).toHaveURL(/\/login\?next=%2Fconnect$/);
+    await expect(new LoginPage(page).email).toBeVisible();
+  });
+
   test("akun smoke berhasil masuk", async ({ page }) => {
     requireSmokeEnv(["SMOKE_EMAIL", "SMOKE_PASSWORD"]);
     const { email, password } = smokeEnv();

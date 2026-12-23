@@ -17,11 +17,17 @@ nsis:
   oneClick: false
   perMachine: false
 mac:
-  target: dmg
+  target:
+    - target: dmg
+      arch: [arm64, x64]
   category: public.app-category.developer-tools
-  # Tanpa signing: pengguna membuka lewat klik kanan → Open (README menjelaskannya).
-  identity: null
+  # Tanda tangan ad-hoc (gratis, tanpa sertifikat): tanpa ini Apple Silicon menolak bundel dengan "app is damaged".
+  # Gatekeeper tetap meminta persetujuan sekali (README menjelaskannya). Hardened runtime dimatikan karena menolak
+  # framework Electron yang ditandatangani ad-hoc.
+  identity: "-"
+  hardenedRuntime: false
 linux:
+  executableName: testpulse-desktop
   target: AppImage
   category: Development
 publish: null

@@ -39,15 +39,19 @@ describe("interpretTokenResponse", () => {
   });
 
   it("tanpa pesan server → pesan umum dengan status HTTP", () => {
-    expect(interpretTokenResponse(502, "<html>Bad gateway</html>")).toEqual({ type: "error", message: "Gagal menghubungi TestPulse (HTTP 502). Coba lagi." });
-    expect(interpretTokenResponse(500, { error: { code: "INTERNAL", message: 5 } })).toEqual({
+    expect(interpretTokenResponse(404, "<html>Not found</html>")).toEqual({ type: "error", message: "Gagal menghubungi TestPulse (HTTP 404). Coba lagi." });
+    expect(interpretTokenResponse(403, { error: { code: "FORBIDDEN", message: 5 } })).toEqual({
       type: "error",
-      message: "Gagal menghubungi TestPulse (HTTP 500). Coba lagi.",
+      message: "Gagal menghubungi TestPulse (HTTP 403). Coba lagi.",
     });
     expect(interpretTokenResponse(400, {})).toEqual({ type: "error", message: "Gagal menghubungi TestPulse (HTTP 400). Coba lagi." });
   });
 
   it("kode keadaan hanya berlaku pada status 400", () => {
-    expect(interpretTokenResponse(500, err("AUTHORIZATION_PENDING")).type).toBe("error");
+    expect(interpretTokenResponse(499, err("AUTHORIZATION_PENDING")).type).toBe("error");
+  });
+
+  it("5xx (server bangun atau sibuk) → retry: persetujuan pengguna tidak hangus", () => {
+    for (const status of [500, 502, 503]) expect(interpretTokenResponse(status, err("INTERNAL_ERROR"))).toEqual({ type: "retry" });
   });
 });

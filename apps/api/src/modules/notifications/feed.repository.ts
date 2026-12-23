@@ -23,10 +23,11 @@ export async function headEventId(db: Queryable): Promise<string> {
 }
 
 /**
- * Kejadian setelah `afterId` dari project tempat pengguna saat ini menjadi anggota. Kejadian crowd hanya untuk tester
- * dan admin (spec Tahap 6 §6.1); keanggotaan dibaca setiap panggilan, jadi perubahan role langsung berlaku.
+ * Kejadian dengan `afterId` < id <= `headId` dari project tempat pengguna saat ini menjadi anggota, sejak ia bergabung.
+ * Kejadian crowd hanya untuk tester dan admin (spec Tahap 6 §6.1); keanggotaan dibaca setiap panggilan, jadi perubahan
+ * role langsung berlaku.
  */
-export async function listFeed(db: Queryable, userId: string, afterId: string): Promise<FeedRow[]> {
+export async function listFeed(db: Queryable, userId: string, afterId: string, headId: string): Promise<FeedRow[]> {
   const rows = await db
     .select({
       id: sql<string>`${notificationEvents.id}::text`,
@@ -44,6 +45,8 @@ export async function listFeed(db: Queryable, userId: string, afterId: string): 
     .where(
       and(
         sql`${notificationEvents.id} > ${afterId}::bigint`,
+        sql`${notificationEvents.id} <= ${headId}::bigint`,
+        sql`${notificationEvents.createdAt} >= ${memberships.createdAt}`,
         sql`(${notificationEvents.kind} <> 'crowd_report_submitted' or ${memberships.role} in ('tester', 'admin'))`,
       ),
     )

@@ -1,6 +1,6 @@
 import type { BugRefDto, BugStatus, IngestQuery, ResultStatus } from "@testpulse/shared";
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { lockBranch, recordRunEvents } from "../notifications/repository.js";
+import { lockBranch, purgeOldEvents, runEvents, writeEvents } from "../notifications/repository.js";
 import type { Db, Queryable } from "../../db/client.js";
 import { bugs, projects, runs, testCases, testResults } from "../../db/schema.js";
 import { touchToken } from "../tokens/auth.js";
@@ -123,7 +123,7 @@ export async function insertRun(
       );
     }
 
-    await recordRunEvents(tx, {
+    const events = await runEvents(tx, {
       projectId,
       branch: query.branch,
       runId: run.id,
@@ -142,6 +142,9 @@ export async function insertRun(
     await tx.delete(runs).where(inArray(runs.id, beyondRetention));
 
     await touchToken(tx, tokenId);
+    // Terakhir: kunci penulisan kejadian berlaku global, jadi dipegang sesingkat mungkin.
+    await purgeOldEvents(tx, projectId);
+    await writeEvents(tx, events);
 
     return { runId: run.id, totals };
   });

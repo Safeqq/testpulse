@@ -118,14 +118,15 @@ test.describe("Aplikasi desktop: notifikasi", () => {
   });
 
   test("API mati → 'Tidak terhubung', lalu pulih setelah dinyalakan lagi", async ({ api, desktop, baseURL }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const { d } = await ownerWithDesktop(api, desktop);
     const repoRoot = resolve(import.meta.dirname, "../..");
     const compose = (...args: string[]) => execFileSync("docker", ["compose", ...args], { cwd: repoRoot, stdio: "pipe" });
 
     compose("stop", "api");
     try {
-      await expect.poll(async () => (await d.recorded()).status, { timeout: 30_000 }).toBe("offline");
+      // Container yang mati tidak menolak koneksi, jadi permintaan menunggu batas waktu klien (65 detik, demi cold start).
+      await expect.poll(async () => (await d.recorded()).status, { timeout: 90_000 }).toBe("offline");
       expect((await d.recorded()).tray?.tooltip).toBe("TestPulse · Tidak terhubung");
     } finally {
       compose("start", "api");

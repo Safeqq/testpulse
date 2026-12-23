@@ -19,11 +19,25 @@ export async function purgeOldEvents(tx: Queryable, projectId: string): Promise<
     .where(and(eq(notificationEvents.projectId, projectId), sql`${notificationEvents.createdAt} < now() - interval '30 days'`));
 }
 
+export type NewEvent = typeof notificationEvents.$inferInsert;
+
 /**
- * Kejadian dari satu run yang baru disimpan (spec Tahap 6 §5.2): transisi status branch dan test flaky baru.
- * Pemanggil sudah memegang `lockBranch` untuk branch ini.
+ * Menulis kejadian di bawah kunci transaksi global, sehingga urutan id = urutan commit. Tanpa itu kejadian ber-id kecil
+ * bisa commit setelah yang ber-id besar terbaca feed, dan cursor "id lebih besar dari" melewatinya selamanya.
+ * Panggil sebagai tulisan terakhir transaksi: setelah kunci baris project (urutan kunci: branch → project → kejadian),
+ * dan supaya kunci global ini dipegang sesingkat mungkin.
  */
-export async function recordRunEvents(
+export async function writeEvents(tx: Queryable, events: NewEvent[]): Promise<void> {
+  if (events.length === 0) return;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('notification_events', 0))`);
+  await tx.insert(notificationEvents).values(events);
+}
+
+/**
+ * Kejadian dari satu run yang baru disimpan (spec Tahap 6 §5.2): transisi status branch dan test flaky baru. Hanya
+ * menghitung; pemanggil menulisnya dengan `writeEvents` di akhir transaksi, dan sudah memegang `lockBranch`.
+ */
+export async function runEvents(
   tx: Queryable,
   input: {
     projectId: string;
@@ -33,8 +47,9 @@ export async function recordRunEvents(
     version: string | null;
     totals: { failed: number; total: number };
   },
-): Promise<void> {
+): Promise<NewEvent[]> {
   const { projectId, branch, runId } = input;
+  const events: NewEvent[] = [];
   const [previous] = await tx
     .select({ failed: runs.failed })
     .from(runs)
@@ -43,7 +58,7 @@ export async function recordRunEvents(
     .limit(1);
   const transition = runTransition(previous ? runStatus(previous) : null, runStatus(input.totals));
   if (transition) {
-    await tx.insert(notificationEvents).values({
+    events.push({
       projectId,
       kind: transition,
       branch,
@@ -68,10 +83,10 @@ export async function recordRunEvents(
         and tr.test_case_id in (select test_case_id from ${testResults} where run_id = ${runId} and flaky_in_run)`);
     const fresh = newFlakyTests(flaky, new Set(recent.rows.map((r) => r.test_case_id)));
     if (fresh) {
-      await tx.insert(notificationEvents).values({ projectId, kind: "flaky_new", branch, runId, payload: fresh });
+      events.push({ projectId, kind: "flaky_new", branch, runId, payload: fresh });
     }
   }
-  await purgeOldEvents(tx, projectId);
+  return events;
 }
 
 /** Kejadian laporan crowd baru, ditulis di transaksi pengiriman laporan. */
@@ -79,11 +94,13 @@ export async function recordCrowdReportEvent(
   tx: Queryable,
   input: { projectId: string; crowdReportId: string; number: number; title: string; cycleNumber: number; cycleTitle: string },
 ): Promise<void> {
-  await tx.insert(notificationEvents).values({
-    projectId: input.projectId,
-    kind: "crowd_report_submitted",
-    crowdReportId: input.crowdReportId,
-    payload: { number: input.number, title: input.title, cycleNumber: input.cycleNumber, cycleTitle: input.cycleTitle },
-  });
   await purgeOldEvents(tx, input.projectId);
+  await writeEvents(tx, [
+    {
+      projectId: input.projectId,
+      kind: "crowd_report_submitted",
+      crowdReportId: input.crowdReportId,
+      payload: { number: input.number, title: input.title, cycleNumber: input.cycleNumber, cycleTitle: input.cycleTitle },
+    },
+  ]);
 }

@@ -180,7 +180,7 @@ Tahap 5 membuka project untuk **penulis dari luar tim** untuk pertama kalinya: c
 
 Tahap 6 menambah klien yang berjalan **di mesin pengguna** dan menyimpan token jangka panjang. Skenario lengkap ada di [test-plans/tahap-6.md](./test-plans/tahap-6.md); keputusan di [ADR 0008](./adr/0008-desktop-device-login-feed-kejadian-dan-pengamanan-electron.md).
 
-**Logika dipisah dari Electron.** `apps/desktop/src/core` tidak mengimpor Electron, jadi backoff, dedup, teks notifikasi, status tray, pengaturan, dan aturan URL diuji sebagai fungsi biasa, dengan coverage dan mutation score 100%. Proses main menerima efek sampingnya (tray, notifikasi, `openExternal`, jam) sebagai dependensi.
+**Logika dipisah dari Electron.** `apps/desktop/src/core` tidak mengimpor Electron, jadi backoff, dedup, teks notifikasi, status tray, pengaturan, dan aturan URL diuji sebagai fungsi biasa, dengan coverage dan mutation score 100%. Proses main menerima efek sampingnya (tray, notifikasi, `openExternal`, jam) sebagai dependensi, sehingga `app-controller.ts` juga diuji sebagai unit untuk balapan dan kegagalan disk yang tidak bisa dipicu dari E2E.
 
 **Perekam mode test.** E2E dan smoke menyetel `TESTPULSE_DESKTOP_TEST=1`: notifikasi, model tray, dan URL yang dibuka direkam, polling menjadi 1 detik, dan `userData` sementara. Di aplikasi terpaket variabel itu diabaikan kecuali `TESTPULSE_DESKTOP_SMOKE=1` juga disetel. Jendelanya dibuka di luar layar tanpa merebut fokus.
 
@@ -247,7 +247,7 @@ Tahap 6 menambah klien yang berjalan **di mesin pengguna** dan menyimpan token j
 | **Perubahan skema 0005/0006 merusak data production** (Tahap 4) | Data Tahap 3 hilang atau rusak | Migrasi 0005 hanya menambah tabel, kolom, dan indeks, dan 0006 hanya menambah satu indeks; diuji di atas database berisi data Tahap 3 dan data 0005 | `migration-0005.int.test.ts`, `migration-0006.int.test.ts` |
 | **Token di mesin pengguna dicuri** (Tahap 6) | Orang lain membaca data project | Token hanya berlaku di endpoint desktop yang hanya membaca, dienkripsi `safeStorage`, tidak pernah masuk log, bisa dicabut; di endpoint lain sama dengan anonim | `token-store.test.ts`, `token-auth.test.ts`, `devices.int.test.ts`, `tests/api/authorization.spec.ts`, `signin.spec.ts` |
 | **Kode device ditebak atau ditukar dua kali** (Tahap 6) | Aplikasi orang lain terhubung ke akun pengguna | 32^8 kemungkinan, berlaku 10 menit, 20 percobaan per jam per pengguna, penukaran di bawah kunci baris; halaman `/connect` menampilkan nama aplikasi dan peringatannya | `codes.test.ts`, `devices.int.test.ts`, `desktop-connect.spec.ts` |
-| **Notifikasi hilang, ganda, atau keliru** (Tahap 6) | Pengguna berhenti percaya pada notifikasi | Kejadian ditulis di transaksi penyebabnya, transisi dihitung di bawah kunci per branch, cursor tersimpan, dedup 500 id di klien | `events.test.ts`, `notification-events.int.test.ts`, `poller.test.ts`, `notifications.spec.ts` |
+| **Notifikasi hilang, ganda, atau keliru** (Tahap 6) | Pengguna berhenti percaya pada notifikasi | Kejadian ditulis di transaksi penyebabnya, transisi dihitung di bawah kunci per branch, id kejadian berurutan sesuai commit, cursor disimpan setelah notifikasi tampil, dedup 500 id di klien | `events.test.ts`, `notification-events.int.test.ts`, `desktop-feed.int.test.ts`, `poller.test.ts`, `app-controller.test.ts`, `notifications.spec.ts` |
 | **Kejadian crowd sampai ke yang tidak berhak** (Tahap 6) | Isi laporan terbaca viewer atau mantan anggota | Keanggotaan dan role dicek saat feed dibaca, bukan saat kejadian ditulis | `desktop-feed.int.test.ts`, `notifications.spec.ts` |
 | **URL berbahaya dari server dibuka di mesin pengguna** (Tahap 6) | Phishing atau skema berbahaya lewat klik notifikasi | Semua jalur melewati `resolveWebUrl` (path relatif, origin sama dengan `baseUrl`); renderer tidak bisa berpindah halaman atau membuka jendela | `urls.test.ts`, `ipc.test.ts`, `tests/desktop/security.spec.ts` |
 | **Paket desktop rusak di salah satu OS** (Tahap 6) | Pengguna mengunduh aplikasi yang tidak menyala | Smoke aplikasi terpaket di tiga OS pada setiap push; tanda tangan ad-hoc macOS diperiksa `codesign`; versi tag harus sama dengan versi aplikasi | `smoke.spec.ts`, `ci.yml`, `desktop-release.yml` |
@@ -287,7 +287,7 @@ Angka ini adalah **snapshot**: hasil menjalankan suite secara lokal pada commit 
 | Unit: `apps/api` | 846 |
 | Unit: `apps/web` (tema, Pages Function, paritas header, klien API, format, navigasi dan `safeNext`, daftar bercursor, Markdown, perbandingan, form bug, langkah dan laporan bug manual, label dan path crowd) | 305 |
 | Unit: `packages/reporter` | 66 |
-| Unit: `apps/desktop` (logika inti, klien API, IPC, penyimpanan token) | 81 |
+| Unit: `apps/desktop` (logika inti, klien API, IPC) | 77 |
 | Unit: `tests/unit` (builder JUnit) | 7 |
 | Security: `tests/security` (gate ZAP) | 6 |
 | Integration (`apps/api`, Postgres Testcontainers) | 519 |

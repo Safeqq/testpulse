@@ -1,4 +1,4 @@
-import { feedEventDto, type DesktopProjectDto, type DesktopSummaryDto, type FeedEventDto, type FeedPageDto } from "@testpulse/shared";
+import { FEED_PAGE_SIZE, feedEventDto, type DesktopProjectDto, type DesktopSummaryDto, type FeedEventDto, type FeedPageDto } from "@testpulse/shared";
 import type { FastifyInstance } from "fastify";
 import { withStatementTimeout } from "../../db/client.js";
 import { fieldError } from "../bugs/errors.js";
@@ -48,11 +48,16 @@ export async function desktopRoutes(app: FastifyInstance, opts: ReadRoutesOption
     }
     const cursor = decodeFeedCursor(raw);
     if (!cursor) throw fieldError("cursor", "Cursor tidak valid");
-    const rows = await withStatementTimeout(app.db, statementTimeoutMs, (db) => listFeed(db, req.desktop!.user.id, cursor.id));
-    const last = rows.at(-1);
+    const { head, rows } = await withStatementTimeout(app.db, statementTimeoutMs, async (db) => {
+      const headId = await headEventId(db);
+      return { head: headId, rows: await listFeed(db, req.desktop!.user.id, cursor.id, headId) };
+    });
+    // Halaman penuh: lanjut dari kejadian terakhir. Selain itu semua sampai `head` sudah diperiksa, termasuk yang bukan
+    // untuk pengguna ini, sehingga bergabung ke project atau naik role tidak memunculkan kejadian lama.
+    const last = rows.length === FEED_PAGE_SIZE ? rows.at(-1) : undefined;
     return {
       events: rows.map(toEventDto),
-      nextCursor: last ? encodeFeedCursor(last.id, last.createdAt) : encodeFeedCursor(cursor.id, now),
+      nextCursor: last ? encodeFeedCursor(last.id, last.createdAt) : encodeFeedCursor(head, now),
       gap: isGap(cursor.at, now),
     };
   });

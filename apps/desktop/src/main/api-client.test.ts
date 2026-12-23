@@ -79,6 +79,11 @@ describe("createApiClient: feed", () => {
     await expect(api.feed("c1")).resolves.toEqual({ kind: "error" });
   });
 
+  it("jenis kejadian yang belum dikenal versi ini dilewati; sisanya tetap diterima", async () => {
+    const f = fakeFetch([{ status: 200, body: { ...PAGE, events: [{ id: "6", kind: "jenis_masa_depan", apa: "saja" }, ...PAGE.events] } }]);
+    await expect(createApiClient(BASE, () => TOKEN, f.impl).feed("c1")).resolves.toEqual({ kind: "ok", page: PAGE });
+  });
+
   it("cursor ditolak (400) → diulang sekali tanpa cursor", async () => {
     const f = fakeFetch([
       { status: 400, body: { error: { code: "VALIDATION_ERROR", message: "x" } } },
@@ -106,12 +111,12 @@ describe("createApiClient: device login", () => {
     expect(f.calls[0]?.headers.authorization).toBeUndefined();
   });
 
-  it("exchange memetakan respons dengan interpretTokenResponse; jaringan gagal → error", async () => {
+  it("exchange memetakan respons dengan interpretTokenResponse; jaringan gagal → retry", async () => {
     const f = fakeFetch([{ status: 400, body: { error: { code: "AUTHORIZATION_PENDING", message: "x" } } }, new TypeError("fetch failed")]);
     const api = createApiClient(BASE, () => null, f.impl);
     await expect(api.exchange("d")).resolves.toEqual({ type: "pending" });
     expect(f.calls[0]).toMatchObject({ url: "http://localhost:8080/api/v1/devices/token", method: "POST", body: { deviceCode: "d" } });
-    await expect(api.exchange("d")).resolves.toMatchObject({ type: "error" });
+    await expect(api.exchange("d")).resolves.toEqual({ type: "retry" });
   });
 });
 

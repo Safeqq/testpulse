@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { beforeAll, describe, expect, it } from "vitest";
 import { memberships, notificationEvents } from "../../src/db/schema.js";
 import { encodeFeedCursor } from "../../src/modules/notifications/domain/events.js";
+import { writeEvents } from "../../src/modules/notifications/repository.js";
 import { expectError, expectNoEmail } from "./crowd-helpers.js";
 import { addMember, createProject, createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
 
@@ -125,6 +126,58 @@ describe("endpoint desktop: feed, ringkasan, project, sesi (spec Tahap 6 §6)", 
     await insertEvent(project.id);
     expect((await feed(token, cursor)).events).toEqual([]);
     void admin;
+  });
+
+  it("bergabung ke project atau naik menjadi tester tidak memunculkan kejadian lama", async () => {
+    const { project } = await fixture();
+    const user = await registerUser(app);
+    const token = await connect(user);
+    const start = (await feed(token)).nextCursor;
+    await insertEvent(project.id, "run_failed", new Date(Date.now() - 5 * 86_400_000));
+    await insertEvent(project.id, "crowd_report_submitted");
+
+    // Cursor dari sebelum bergabung (aplikasi mati selama itu): kejadian sebelum keanggotaan tidak dikirim.
+    await addMember(app, project.id, user.user.id, "viewer");
+    const joined = await feed(token, start);
+    expect(joined.events).toEqual([]);
+
+    // Sebagai viewer kejadian crowd dilewati; setelah naik menjadi tester, yang sudah lewat tidak datang belakangan.
+    await insertEvent(project.id, "crowd_report_submitted");
+    const asViewer = await feed(token, joined.nextCursor);
+    expect(asViewer.events).toEqual([]);
+    await app.db.update(memberships).set({ role: "tester" }).where(and(eq(memberships.projectId, project.id), eq(memberships.userId, user.user.id)));
+    const promoted = await feed(token, asViewer.nextCursor);
+    expect(promoted.events).toEqual([]);
+    const fresh = await insertEvent(project.id, "crowd_report_submitted");
+    expect((await feed(token, promoted.nextCursor)).events.map((e) => e.id)).toEqual([String(fresh)]);
+  });
+
+  it("transaksi yang tumpang tindih di dua project: kejadian yang commit belakangan tidak terlewat cursor", async () => {
+    const { admin, project, token } = await fixture();
+    const other = await createProject(app, admin.cookie);
+    const row = (projectId: string) => ({ projectId, kind: "run_failed" as const, branch: "main", payload: { runName: "CI", failed: 1, total: 2, version: null } });
+    let cursor = (await feed(token)).nextCursor;
+
+    let commitFirst = () => {};
+    const gate = new Promise<void>((resolve) => (commitFirst = resolve));
+    let written = () => {};
+    const firstWritten = new Promise<void>((resolve) => (written = resolve));
+    const first = app.db.transaction(async (tx) => {
+      await writeEvents(tx, [row(project.id)]);
+      written();
+      await gate;
+    });
+    await firstWritten;
+    const second = app.db.transaction((tx) => writeEvents(tx, [row(other.id)]));
+    // Beri kesempatan transaksi kedua commit lebih dulu, lalu polling di celah itu.
+    await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 300))]);
+    const during = await feed(token, cursor);
+    cursor = during.nextCursor;
+    commitFirst();
+    await Promise.all([first, second]);
+
+    const seen = [...during.events, ...(await feed(token, cursor)).events].map((e) => e.project.slug);
+    expect(seen).toEqual([project.slug, other.slug]);
   });
 
   it("path per jenis kejadian dari upload sungguhan", async () => {

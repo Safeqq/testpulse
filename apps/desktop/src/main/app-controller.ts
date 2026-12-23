@@ -1,8 +1,8 @@
 import type { DesktopSummaryDto } from "@testpulse/shared";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { buildNotifications } from "../core/notify.js";
-import { createPoller, type FeedEvent } from "../core/poller.js";
+import { createPoller, nextDelayMs, type FeedEvent } from "../core/poller.js";
 import { desktopSettingsSchema, parseSettings, type DesktopSettings } from "../core/settings.js";
 import { trayModel, type ConnectionStatus } from "../core/tray-state.js";
 import type { ProjectsResult, SettingsResult, ViewState } from "../preload/api.js";
@@ -39,6 +39,8 @@ export interface ControllerDeps {
 interface PersistedState {
   cursor: string | null;
   user: { id: string; name: string } | null;
+  /** Tetap ada setelah keluar: pilihan project milik satu pengguna tidak terbawa ke pengguna lain. */
+  lastUserId: string | null;
 }
 
 function readJson(file: string): string | undefined {
@@ -58,12 +60,13 @@ export function createAppController(deps: ControllerDeps) {
   if (loaded.warning) deps.log(loaded.warning);
   let settings: DesktopSettings = deps.test?.baseUrl ? { ...loaded.settings, baseUrl: deps.test.baseUrl } : loaded.settings;
 
-  let persisted: PersistedState = { cursor: null, user: null };
+  let persisted: PersistedState = { cursor: null, user: null, lastUserId: null };
   try {
     const raw = JSON.parse(readJson(stateFile) ?? "{}") as Partial<PersistedState>;
     persisted = {
       cursor: typeof raw.cursor === "string" ? raw.cursor : null,
       user: raw.user && typeof raw.user.id === "string" && typeof raw.user.name === "string" ? { id: raw.user.id, name: raw.user.name } : null,
+      lastUserId: typeof raw.lastUserId === "string" ? raw.lastUserId : null,
     };
   } catch {
     deps.log("Berkas state rusak; cursor feed dimulai ulang.");
@@ -83,16 +86,25 @@ export function createAppController(deps: ControllerDeps) {
   const openWeb = openWebHandler({ baseUrl: () => settings.baseUrl, open: (url) => deps.openExternal(url) });
   if (deps.recorder) {
     deps.recorder.openWeb = (path) => openWeb({ path }).opened;
-    deps.recorder.togglePause = () => togglePause();
+    deps.recorder.togglePause = () => setPaused(!paused());
   }
 
-  function saveSettings() {
-    // Override base URL mode test tidak ditulis ke berkas.
-    writeFileSync(settingsFile, JSON.stringify(settings, null, 2));
+  /**
+   * Menulis lewat berkas sementara, supaya berkas lama tetap utuh bila gagal di tengah. Disk penuh atau berkas yang
+   * dikunci antivirus tidak boleh menghentikan aplikasi: ia lanjut dari memori.
+   */
+  function writeJson(file: string, value: unknown): boolean {
+    try {
+      writeFileSync(`${file}.tmp`, JSON.stringify(value, null, 2));
+      renameSync(`${file}.tmp`, file);
+      return true;
+    } catch (error) {
+      deps.log(`Gagal menulis ${basename(file)} (${(error as NodeJS.ErrnoException).code ?? "galat"}).`);
+      return false;
+    }
   }
-  function savePersisted() {
-    writeFileSync(stateFile, JSON.stringify(persisted));
-  }
+  const saveSettings = () => writeJson(settingsFile, settings);
+  const savePersisted = () => writeJson(stateFile, persisted);
 
   const paused = () => settings.pausedUntil !== null && deps.now() < new Date(settings.pausedUntil);
   const watched = (slug: string) => settings.watchedProjects === null || settings.watchedProjects.includes(slug);
@@ -130,10 +142,14 @@ export function createAppController(deps: ControllerDeps) {
   function startPolling() {
     stopPolling();
     const generation = pollGeneration;
+    // Balasan yang datang setelah keluar atau pindah server milik sesi lama dan harus diabaikan.
+    const stale = () => generation !== pollGeneration;
+    const pollSeconds = () => (deps.test?.pollMs ? deps.test.pollMs / 1000 : settings.pollSeconds);
     let pending: FeedEvent[] = [];
+    let nextCursor: string | null = null;
     let authLost = false;
     const poller = createPoller({
-      pollSeconds: () => (deps.test?.pollMs ? deps.test.pollMs / 1000 : settings.pollSeconds),
+      pollSeconds,
       fetchFeed: (cursor) => api.feed(cursor),
       onEvents: (events, gap) => {
         if (gap) deps.log("Feed melewati batas retensi 30 hari; sebagian kejadian lama tidak tersedia.");
@@ -143,50 +159,80 @@ export function createAppController(deps: ControllerDeps) {
         authLost = true;
       },
       onStatus: (next) => {
-        status = next;
+        if (!stale()) status = next;
       },
-      loadCursor: () => persisted.cursor,
+      loadCursor: () => nextCursor ?? persisted.cursor,
       saveCursor: (cursor) => {
-        persisted.cursor = cursor;
-        savePersisted();
+        nextCursor = cursor;
       },
     });
 
-    const run = async () => {
-      if (generation !== pollGeneration) return;
+    /** Satu polling; mengembalikan jeda sampai polling berikutnya. */
+    const pollOnce = async (): Promise<number> => {
       const { delayMs } = await poller.tick();
-      if (generation !== pollGeneration) return;
-      if (authLost) return handleAuthLost();
+      if (stale()) return delayMs;
+      if (authLost) {
+        handleAuthLost();
+        return delayMs;
+      }
       if (status === "connected") {
         // Ringkasan diperbarui setiap polling yang berhasil, sebelum notifikasi, supaya branch default terbaru.
         const result = await api.summary();
-        if (generation !== pollGeneration) return;
-        if (result.kind === "unauthorized") return handleAuthLost();
+        if (stale()) return delayMs;
+        if (result.kind === "unauthorized") {
+          handleAuthLost();
+          return delayMs;
+        }
         if (result.kind === "ok") summary = result.data;
       }
-      const events = pending;
-      pending = [];
-      notify(events);
+      // Tanpa ringkasan, branch default belum diketahui: kejadian ditahan sampai polling berikutnya.
+      if (summary !== null || pending.length === 0) {
+        const events = pending;
+        pending = [];
+        notify(events);
+        // Cursor baru disimpan setelah notifikasi tampil, jadi keluar di tengah polling tidak menghilangkan kejadian.
+        if (nextCursor !== null && nextCursor !== persisted.cursor) {
+          persisted.cursor = nextCursor;
+          savePersisted();
+        }
+      }
       refresh();
-      const delay = deps.test?.pollMs ? Math.min(delayMs, TEST_MAX_DELAY_MS) : delayMs;
-      pollTimer = setTimeout(() => void run(), delay);
+      return delayMs;
+    };
+
+    const run = async () => {
+      if (stale()) return;
+      let delay = nextDelayMs(pollSeconds(), 1);
+      try {
+        delay = await pollOnce();
+      } catch (error) {
+        deps.log(`Polling gagal tak terduga: ${error instanceof Error ? error.message : "galat"}`);
+      }
+      if (stale()) return;
+      pollTimer = setTimeout(() => void run(), deps.test?.pollMs ? Math.min(delay, TEST_MAX_DELAY_MS) : delay);
     };
     pollTimer = setTimeout(() => void run(), 0);
+  }
+
+  /** Mencabut token di server tanpa menahan layar; tokennya sudah tidak dipakai aplikasi saat balasannya datang. */
+  async function revokeSession(): Promise<void> {
+    const old = token;
+    if (old !== null) await deps.createApi(settings.baseUrl, () => old).signOut();
   }
 
   function clearSession() {
     stopPolling();
     token = null;
     deps.tokenStore.clear();
-    persisted = { cursor: null, user: null };
+    persisted = { cursor: null, user: null, lastUserId: persisted.lastUserId };
     savePersisted();
     summary = null;
     status = "signed_out";
+    signIn = { phase: "idle", userCode: null, message: null };
   }
 
   function handleAuthLost() {
     clearSession();
-    signIn = { phase: "idle", userCode: null, message: null };
     deps.notifier.show({ title: "Sesi desktop dicabut", body: "Masuk lagi untuk menerima notifikasi TestPulse.", path: null });
     refresh();
     deps.showWindow();
@@ -228,6 +274,11 @@ export function createAppController(deps: ControllerDeps) {
       if (generation !== signInGeneration) return;
       switch (result.type) {
         case "pending":
+          if (signIn.message !== null) setSignIn({ phase: "waiting", userCode, message: null });
+          break;
+        case "retry":
+          // Server sedang bangun atau jaringan putus: kode masih berlaku, jadi persetujuan pengguna tidak dihanguskan.
+          setSignIn({ phase: "waiting", userCode, message: "Server belum menjawab; mencoba lagi sampai kodenya kedaluwarsa." });
           break;
         case "slow_down":
           interval += 5;
@@ -250,7 +301,11 @@ export function createAppController(deps: ControllerDeps) {
     stopSignIn();
     token = newToken;
     deps.tokenStore.save(newToken);
-    persisted = { cursor: null, user };
+    if (persisted.lastUserId !== user.id && settings.watchedProjects !== null) {
+      settings = { ...settings, watchedProjects: null };
+      saveSettings();
+    }
+    persisted = { cursor: null, user, lastUserId: user.id };
     savePersisted();
     status = "offline";
     signIn = { phase: "idle", userCode: null, message: null };
@@ -260,10 +315,10 @@ export function createAppController(deps: ControllerDeps) {
 
   async function signOut() {
     stopSignIn();
-    await api.signOut();
+    const revoked = revokeSession();
     clearSession();
-    signIn = { phase: "idle", userCode: null, message: null };
     refresh();
+    await revoked;
   }
 
   // ---- pengaturan ----
@@ -271,25 +326,29 @@ export function createAppController(deps: ControllerDeps) {
   async function setSettings(patch: SettingsPatch): Promise<SettingsResult> {
     const merged = desktopSettingsSchema.safeParse({ ...settings, ...patch, kinds: { ...settings.kinds, ...patch.kinds } });
     if (!merged.success) return { ok: false, message: "Pengaturan tidak valid." };
-    const next = merged.data;
+    let next = merged.data;
     if (next.baseUrl !== settings.baseUrl) {
-      // Token berlaku untuk server lama: keluar dulu, lalu klien API diarahkan ke server baru.
+      // Token dan pilihan project berlaku untuk server lama: keluar dulu, lalu klien API diarahkan ke server baru.
       stopSignIn();
-      if (token) await api.signOut();
+      void revokeSession();
       clearSession();
-      signIn = { phase: "idle", userCode: null, message: null };
+      next = { ...next, watchedProjects: null };
       api = deps.createApi(next.baseUrl, () => token);
     }
+    const intervalChanged = next.pollSeconds !== settings.pollSeconds;
     if (next.autoStart !== settings.autoStart) deps.setAutoStart(next.autoStart);
     settings = next;
-    saveSettings();
+    const saved = saveSettings();
     refresh();
-    return { ok: true, settings };
+    if (intervalChanged) pollNow();
+    return saved ? { ok: true, settings } : { ok: false, message: "Pengaturan berlaku sekarang, tetapi tidak bisa disimpan ke disk dan hilang saat aplikasi ditutup." };
   }
 
   async function listProjects(): Promise<ProjectsResult> {
-    if (!token) return { ok: false, message: "Belum masuk." };
+    const used = token;
+    if (!used) return { ok: false, message: "Belum masuk." };
     const result = await api.projects();
+    if (token !== used) return { ok: false, message: "Belum masuk." };
     if (result.kind === "ok") return { ok: true, projects: result.data };
     if (result.kind === "unauthorized") {
       handleAuthLost();
@@ -298,8 +357,13 @@ export function createAppController(deps: ControllerDeps) {
     return { ok: false, message: "Gagal memuat project. Coba lagi." };
   }
 
-  function togglePause() {
-    settings = { ...settings, pausedUntil: paused() ? null : new Date(deps.now().getTime() + PAUSE_MS).toISOString() };
+  /** Memeriksa server sekarang juga dan mengulang backoff dari awal (bangun dari tidur, interval diubah). */
+  function pollNow() {
+    if (token) startPolling();
+  }
+
+  function setPaused(pause: boolean) {
+    settings = { ...settings, pausedUntil: pause ? new Date(deps.now().getTime() + PAUSE_MS).toISOString() : null };
     saveSettings();
     refresh();
   }
@@ -325,7 +389,8 @@ export function createAppController(deps: ControllerDeps) {
     setSettings,
     listProjects,
     openWeb,
-    togglePause,
+    pollNow,
+    setPaused,
   };
 }
 

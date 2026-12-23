@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, safeStorage, shell } from "electron";
+import { app, BrowserWindow, ipcMain, powerMonitor, safeStorage, shell } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApiClient } from "./api-client.js";
@@ -60,7 +60,7 @@ if (!app.requestSingleInstanceLock()) {
           showWindow();
           win?.webContents.send("open-settings");
         },
-        togglePause: () => controller?.togglePause(),
+        setPaused: (pause) => controller?.setPaused(pause),
         quit: () => app.quit(),
       },
     });
@@ -123,5 +123,8 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     ctrl.start();
+    // Setelah laptop tidur, jangan menunggu sisa interval atau backoff.
+    powerMonitor.on("resume", () => ctrl.pollNow());
+    powerMonitor.on("unlock-screen", () => ctrl.pollNow());
   });
 }

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -45,6 +45,15 @@ describe("createTokenStore", () => {
     store.clear();
     expect(store.load()).toBeNull();
     expect(existsSync(join(userDataDir, "token.bin"))).toBe(false);
+  });
+
+  it("berkas tidak bisa ditulis atau dihapus: token tetap di memori, tanpa melempar", () => {
+    mkdirSync(join(userDataDir, "token.bin", "isi"), { recursive: true });
+    const store = createTokenStore({ safeStorage: keyring(), userDataDir });
+    expect(store.save(TOKEN)).toEqual({ persisted: false });
+    expect(store.load()).toBe(TOKEN);
+    expect(() => store.clear()).not.toThrow();
+    expect(store.load()).toBeNull();
   });
 
   it("berkas rusak atau dari keyring lain → belum masuk, bukan galat", () => {

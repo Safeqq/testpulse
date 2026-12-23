@@ -35,12 +35,20 @@ export function createTokenStore(deps: { safeStorage: SafeStorageLike; userDataD
     save(token) {
       memory = token;
       if (!deps.safeStorage.isEncryptionAvailable()) return { persisted: false };
-      writeFileSync(file, deps.safeStorage.encryptString(token), { mode: 0o600 });
-      return { persisted: true };
+      try {
+        writeFileSync(file, deps.safeStorage.encryptString(token), { mode: 0o600 });
+        return { persisted: true };
+      } catch {
+        return { persisted: false };
+      }
     },
     clear() {
       memory = null;
-      rmSync(file, { force: true });
+      try {
+        rmSync(file, { force: true });
+      } catch {
+        // Berkas terkunci: tokennya sudah dicabut di server, jadi yang tersisa di disk tidak berlaku lagi.
+      }
     },
   };
 }

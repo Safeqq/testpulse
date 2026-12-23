@@ -54,9 +54,11 @@ Singkatan lapisan: **U** unit, **I** integration, **A** API (Playwright request)
 | EVT-02 | Upload paralel ke satu branch (Review Focus 2) | Gagal dan pulih selalu berselang-seling, sesuai urutan commit run | I | notification-events.int.test.ts |
 | EVT-03 | Test flaky baru | Satu kejadian per run; test yang sama tidak diulang dalam 30 hari; maksimal 5 nama | U, I | events.test.ts, notification-events.int.test.ts |
 | EVT-04 | Penulisan kejadian gagal | Run ikut batal | I | notification-events.int.test.ts |
+| EVT-06 | Transaksi yang tumpang tindih di dua project | Kejadian yang commit belakangan tetap sampai; tidak ada yang dilompati cursor | I | desktop-feed.int.test.ts |
 | EVT-05 | Retensi 30 hari dan cursor lama | Kejadian lama project itu dihapus; `gap: true` | U, I | events.test.ts, notification-events.int.test.ts, desktop-feed.int.test.ts |
 | FEED-01 | Tanpa cursor, 150 kejadian, cursor rusak | Tanpa riwayat; 100 lalu 50; `400 fields.cursor` (desktop memulai ulang cursor) | U, I, C | desktop-feed.int.test.ts, desktop.pact.test.ts, [api-client.test.ts](../../apps/desktop/src/main/api-client.test.ts) |
 | FEED-02 | Dikeluarkan atau turun menjadi viewer (Review Focus 4) | Kejadian project atau crowd berhenti pada panggilan berikutnya | I | desktop-feed.int.test.ts |
+| FEED-04 | Bergabung ke project atau naik menjadi tester | Kejadian lama tidak dikirim sebagai baru | I | desktop-feed.int.test.ts |
 | FEED-03 | Ringkasan | Branch default, run terakhir, jumlah flaky, laporan menunggu (`null` untuk viewer) | I, C | desktop-feed.int.test.ts, desktop.pact.test.ts |
 
 ### 4.3 Aplikasi desktop
@@ -67,6 +69,8 @@ Singkatan lapisan: **U** unit, **I** integration, **A** API (Playwright request)
 | DSK-02 | Laporan crowd | Admin diberi tahu, viewer tidak | I, D | desktop-feed.int.test.ts, notifications.spec.ts |
 | DSK-03 | Lebih dari 3 kejadian sejenis dalam satu polling | Satu notifikasi gabungan ke dashboard project; tepat 3 tetap terpisah | U, D | notify.test.ts, notifications.spec.ts |
 | DSK-04 | Aplikasi ditutup lalu dibuka lagi | Kejadian selama mati tetap datang (cursor tersimpan) | D | notifications.spec.ts |
+| DSK-13 | Berkas tidak bisa ditulis, balasan terlambat setelah keluar, server belum bangun saat masuk, ganti pengguna atau server, bangun dari tidur | Polling dan masuk tetap jalan dari memori; sesi lama diabaikan; persetujuan tidak hangus; project dipantau ulang; langsung memeriksa | U | [app-controller.test.ts](../../apps/desktop/src/main/app-controller.test.ts), [token-store.test.ts](../../apps/desktop/src/main/token-store.test.ts) |
+| DSK-14 | Jenis kejadian baru dari server yang belum dikenal aplikasi terpasang | Dilewati; aplikasi tetap terhubung | U | api-client.test.ts |
 | DSK-05 | Jeda notifikasi | Tidak ada notifikasi; ringkasan tray tetap diperbarui | U, D | notify.test.ts, notifications.spec.ts |
 | DSK-06 | API mati lalu hidup | "Tidak terhubung", backoff sampai 15 menit, lalu pulih sendiri | U, D | [poller.test.ts](../../apps/desktop/src/core/poller.test.ts), notifications.spec.ts |
 | DSK-07 | Tray | Ikon, titik, tooltip, dan label sesuai ringkasan | U, D, K | [tray-state.test.ts](../../apps/desktop/src/core/tray-state.test.ts), notifications.spec.ts, [smoke.spec.ts](../../apps/desktop/test/smoke/smoke.spec.ts) |
@@ -84,7 +88,7 @@ Singkatan lapisan: **U** unit, **I** integration, **A** API (Playwright request)
 | WEB-11 | Landing | Hero menyebut notifikasi desktop, kartu "Aplikasi desktop" Tersedia, semua tahap Live | E, V | [landing.spec.ts](../../tests/e2e/landing.spec.ts), [pages.spec.ts](../../tests/visual/pages.spec.ts) |
 | PRF-06 | `read` ditambah feed (dengan cursor) dan ringkasan memakai 20 token dari dua pengguna | p95 < 300 ms (terukur lokal 127 ms), semua `checks` lulus; gate dibuktikan bisa gagal (p95 < 5 ms: exit 99) | P | [read.js](../../tests/perf/read.js), [setup.mjs](../../tests/perf/setup.mjs) |
 | ZAP-04 | Baseline scan `/connect` | 0 High | Z | ci.yml |
-| REL-01 | Tag `desktop-v<versi>` | Tag yang tidak cocok dengan `apps/desktop/package.json` ditolak; installer tiga OS dan `SHA256SUMS` di GitHub Release | (CI) | [desktop-release.yml](../../.github/workflows/desktop-release.yml) |
+| REL-01 | Tag `desktop-v<versi>` | Tag yang tidak cocok dengan `apps/desktop/package.json` atau tanpa CI hijau ditolak; aplikasi hasil build di-smoke dulu; installer tiga OS dan `SHA256SUMS` di GitHub Release | (CI) | [desktop-release.yml](../../.github/workflows/desktop-release.yml) |
 | SMK-05 | Setelah deploy | `/connect` untuk anonim mengarah ke `/login?next=%2Fconnect` | S | [smoke.spec.ts](../../tests/smoke/smoke.spec.ts) |
 
 ## 5. Cara menjalankan

@@ -76,6 +76,12 @@ describe("trayModel", () => {
     });
   });
 
+  it("tidak ada project yang dipantau: abu-abu, bukan 'semua lulus'", () => {
+    const none = { icon: "grey", badge: false, items: [] };
+    expect(trayModel({ status: "connected", summary: { projects: [TOKO] }, watched: () => false, paused: false })).toEqual({ ...none, tooltip: "TestPulse · tidak ada project dipantau" });
+    expect(trayModel({ status: "connected", summary: { projects: [] }, watched: all, paused: false })).toEqual({ ...none, tooltip: "TestPulse · belum ada project" });
+  });
+
   it("jeda notifikasi ditulis di tooltip", () => {
     expect(trayModel({ status: "connected", summary: { projects: [BLOG] }, watched: all, paused: true }).tooltip).toBe(
       "TestPulse · semua lulus · notifikasi dijeda",

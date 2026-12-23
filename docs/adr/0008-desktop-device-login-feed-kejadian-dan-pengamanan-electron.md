@@ -36,8 +36,10 @@ Desktop meminta kode (`POST /devices/codes`), menampilkannya, dan membuka `/conn
 
 - `notification_events` ditulis di transaksi yang sama dengan run atau laporan crowd-nya. Run yang batal tidak meninggalkan kejadian, dan kejadian tidak pernah hilang karena proses mati di antara dua tulisan.
 - Transisi run (`run_failed`, `run_recovered`) dihitung di bawah kunci advisory per (project, branch) yang diambil di awal ingest, sehingga upload paralel tidak menghasilkan dua "gagal" berturut-turut (Review Focus 2). `created_at` run memakai `statement_timestamp()` agar urutannya sama dengan urutan commit.
+- **Urutan id = urutan commit.** Id `bigserial` diberikan saat insert, bukan saat commit. Tanpa penjagaan, kejadian ber-id 10 bisa commit setelah desktop membaca id 11, lalu terlewat selamanya. Karena itu kejadian ditulis di bawah satu kunci advisory global, sebagai tulisan terakhir transaksi (urutan kunci: branch → project → kejadian).
+- Saat halaman feed tidak penuh, cursor maju ke kejadian terakhir di server, bukan ke kejadian terakhir milik pengguna, dan kejadian sebelum pengguna bergabung disaring. Bergabung ke project atau naik menjadi tester tidak memunculkan riwayat lama.
 - Desktop membaca `GET /desktop/feed?cursor=` setiap 60 detik (30 sampai 900). Keanggotaan dan role dicek **saat dibaca**, jadi anggota yang dikeluarkan atau diturunkan menjadi viewer langsung berhenti menerima kejadiannya (Review Focus 4).
-- Cursor disimpan di mesin pengguna, jadi kejadian selama laptop mati tetap datang saat aplikasi dibuka lagi. Lebih dari tiga kejadian sejenis per project digabung menjadi satu notifikasi.
+- Cursor disimpan di mesin pengguna **setelah** notifikasinya tampil, jadi kejadian selama laptop mati tetap datang saat aplikasi dibuka lagi. Lebih dari tiga kejadian sejenis per project digabung menjadi satu notifikasi.
 
 ### 4. Electron dikeraskan dan dianggap berhadapan dengan data berbahaya
 
@@ -85,5 +87,8 @@ Installer dirilis di GitHub Releases dengan `SHA256SUMS`. Tidak ada code signing
 - **Setiap aplikasi yang terhubung membangunkan API** di paket gratis. Untuk beberapa pengguna ini justru mengurangi cold start; untuk banyak pengguna perlu dihitung ulang.
 - **Peringatan OS saat pertama dibuka** (SmartScreen di Windows, Gatekeeper di macOS) karena tidak ada sertifikat berbayar; langkahnya ada di README.
 - **Tidak ada auto-update:** pengguna memasang versi baru sendiri dari GitHub Releases.
-- **Ingest ke branch yang sama kini berurutan.** Kunci per (project, branch) menambah antrean, tetapi hanya untuk upload ke branch yang sama; gate k6 menjaga p95 upload.
+- **Ingest ke branch yang sama kini berurutan**, dan semua transaksi yang menulis kejadian mengantre sebentar di kunci global saat commit. Kunci itu diambil paling akhir, dan run tanpa kejadian tidak mengambilnya; gate k6 menjaga p95 upload.
+- **Server yang mati total baru ketahuan setelah sekitar satu menit**, karena batas waktu permintaan (65 detik) harus memberi waktu API bangun dari cold start.
+- **Klik notifikasi hanya berfungsi selama aplikasi masih berjalan** (50 notifikasi terakhir). Notifikasi lama di pusat notifikasi OS tidak membuka apa-apa setelah aplikasi ditutup.
+- **Transisi run bergantung pada run yang masih tersimpan.** Bila 200 run lain masuk di antara dua run di satu branch, run pembandingnya sudah terhapus retensi, sehingga kejadian bisa berulang atau terlewat.
 - Kejadian disimpan 30 hari. Desktop yang mati lebih lama dari itu kehilangan kejadian lama (`gap: true`) tetapi ringkasannya tetap benar.

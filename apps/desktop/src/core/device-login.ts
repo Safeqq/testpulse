@@ -3,6 +3,8 @@ export type TokenPollResult =
   | { type: "slow_down" }
   | { type: "denied" }
   | { type: "expired" }
+  /** Jaringan putus atau server sedang bangun: coba lagi, kodenya masih berlaku. */
+  | { type: "retry" }
   | { type: "success"; token: string; user: { id: string; name: string } }
   | { type: "error"; message: string };
 
@@ -28,6 +30,7 @@ export function interpretTokenResponse(status: number, body: unknown): TokenPoll
     if (!isRecord(user) || typeof user.id !== "string" || typeof user.name !== "string") return generic;
     return { type: "success", token: body.token, user: { id: user.id, name: user.name } };
   }
+  if (status >= 500) return { type: "retry" };
   if (status === 429) return { type: "slow_down" };
   const error = isRecord(body) && isRecord(body.error) ? body.error : null;
   if (status === 400 && error && typeof error.code === "string" && Object.hasOwn(STATES, error.code)) return STATES[error.code] as TokenPollResult;

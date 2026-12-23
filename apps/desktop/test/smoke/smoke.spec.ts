@@ -1,5 +1,5 @@
 import { _electron, expect, test } from "@playwright/test";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SMOKE_TOKEN, startMockApi } from "./mock-api.mjs";
@@ -10,8 +10,8 @@ const RELEASE = resolve(import.meta.dirname, "../../release");
 function packagedExecutable(): string {
   if (process.platform === "win32") return join(RELEASE, "win-unpacked", "TestPulse Desktop.exe");
   if (process.platform === "darwin") {
-    const dir = readdirSync(RELEASE).find((d) => d.startsWith("mac"));
-    return join(RELEASE, dir ?? "mac", "TestPulse Desktop.app", "Contents", "MacOS", "TestPulse Desktop");
+    // electron-builder: `mac-arm64` untuk Apple Silicon, `mac` untuk Intel. Rilis membangun keduanya; uji yang asli.
+    return join(RELEASE, process.arch === "arm64" ? "mac-arm64" : "mac", "TestPulse Desktop.app", "Contents", "MacOS", "TestPulse Desktop");
   }
   return join(RELEASE, "linux-unpacked", "testpulse-desktop");
 }

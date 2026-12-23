@@ -7,7 +7,7 @@ export interface TrayActions {
   openPath(path: string): void;
   openApp(): void;
   openSettings(): void;
-  togglePause(): void;
+  setPaused(pause: boolean): void;
   quit(): void;
 }
 
@@ -47,7 +47,7 @@ export function createTray(deps: { resourcesDir: string; recorder: Recorder | nu
           ...(model.items.length > 0 ? [{ type: "separator" as const }] : []),
           { label: "Buka TestPulse", click: () => actions.openPath("/") },
           { label: "Pengaturan", click: () => actions.openSettings() },
-          { label: paused ? "Lanjutkan notifikasi" : "Jeda notifikasi 1 jam", click: () => actions.togglePause() },
+          { label: paused ? "Lanjutkan notifikasi" : "Jeda notifikasi 1 jam", click: () => actions.setPaused(!paused) },
           { type: "separator" },
           { label: "Keluar", click: () => actions.quit() },
         ]),

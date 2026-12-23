@@ -1,4 +1,5 @@
 import {
+  NOTIFICATION_KINDS,
   desktopProjectDto,
   desktopSummaryDto,
   deviceCodeDto,
@@ -13,7 +14,21 @@ import type { FeedResult } from "../core/poller.js";
 
 export type ApiResult<T> = { kind: "ok"; data: T } | { kind: "unauthorized" } | { kind: "error" };
 
-const TIMEOUT_MS = 15_000;
+/** API di paket gratis tidur saat idle dan butuh 30 sampai 60 detik untuk bangun (docs/deploy.md). */
+const TIMEOUT_MS = 65_000;
+/**
+ * Halaman feed dengan jenis kejadian yang belum dikenal versi ini dilewati. Aplikasi yang terpasang tidak memperbarui
+ * diri, jadi jenis baru di server tidak boleh membuatnya "tidak terhubung".
+ */
+const tolerantFeedPageDto = z.preprocess((body) => {
+  const events = (body as { events?: unknown } | null)?.events;
+  if (!Array.isArray(events)) return body;
+  const known = (event: unknown) => {
+    const kind = (event as { kind?: unknown } | null)?.kind;
+    return typeof kind !== "string" || (NOTIFICATION_KINDS as readonly string[]).includes(kind);
+  };
+  return { ...(body as object), events: events.filter(known) };
+}, feedPageDto);
 const projectsDto = z.array(desktopProjectDto);
 
 export interface ApiClient {
@@ -67,7 +82,7 @@ export function createApiClient(baseUrl: string, token: () => string | null, fet
       const res = await send("GET", `/desktop/feed${cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`}`, { auth: true });
       if (res.status === 401) return { result: { kind: "unauthorized" }, badCursor: false };
       if (res.status !== 200) return { result: { kind: "error" }, badCursor: res.status === 400 };
-      const parsed = feedPageDto.safeParse(res.body);
+      const parsed = tolerantFeedPageDto.safeParse(res.body);
       return { result: parsed.success ? { kind: "ok", page: parsed.data } : { kind: "error" }, badCursor: false };
     } catch {
       return { result: { kind: "error" }, badCursor: false };
@@ -82,7 +97,7 @@ export function createApiClient(baseUrl: string, token: () => string | null, fet
         const res = await send("POST", "/devices/token", { auth: false, body: { deviceCode } });
         return interpretTokenResponse(res.status, res.body);
       } catch {
-        return { type: "error", message: "Tidak bisa menghubungi TestPulse. Periksa koneksi lalu coba lagi." };
+        return { type: "retry" };
       }
     },
 

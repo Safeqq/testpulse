@@ -35,6 +35,11 @@ export function trayModel(input: {
   if (input.status === "offline") return { icon: "grey", badge: false, tooltip: `TestPulse · Tidak terhubung${pausedSuffix}`, items };
   if (input.summary === null) return { icon: "grey", badge: false, tooltip: `TestPulse · Memuat…${pausedSuffix}`, items };
 
+  if (projects.length === 0) {
+    const reason = input.summary.projects.length === 0 ? "belum ada project" : "tidak ada project dipantau";
+    return { icon: "grey", badge: false, tooltip: `TestPulse · ${reason}${pausedSuffix}`, items };
+  }
+
   const failing = projects.filter((p) => p.lastRun?.status === "failed").length;
   return {
     icon: failing > 0 ? "red" : "green",

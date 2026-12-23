@@ -7,7 +7,7 @@
  */
 
 interface Env {
-  /** Origin API, mis. https://testpulse-api.onrender.com (variabel lingkungan proyek Pages). */
+  /** Origin API, mis. https://<service-anda>.onrender.com (variabel lingkungan proyek Pages). */
   API_ORIGIN: string;
   /**
    * Rahasia bersama dengan API (env PROXY_SECRET di Render). Jika diisi, dikirim sebagai `x-proxy-secret` agar API

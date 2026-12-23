@@ -10,9 +10,9 @@ Panduan berurutan untuk menayangkan TestPulse di internet memakai layanan gratis
 | Otomatisasi | GitHub Actions (`deploy.yml`) | Setelah CI hijau di `main`: picu deploy API, tunggu sampai API **revisi baru** melayani trafik, deploy web, verifikasi lewat Pages Function, jalankan smoke test. |
 
 ```
-Browser -> https://testpulse.pages.dev  (Cloudflare Pages)
+Browser -> https://testpulse-d2p.pages.dev  (Cloudflare Pages)
              |- /            -> file statis (index.html, assets)
-             |- /api/*       -> Pages Function -> https://testpulse-api.onrender.com/api/*  (Render) -> Neon
+             |- /api/*       -> Pages Function -> https://<service-anda>.onrender.com/api/*  (Render) -> Neon
 ```
 
 Jangan pernah menempelkan password, token, atau connection string ke file di repo, ke issue, atau ke chat. Semua nilai rahasia hanya dimasukkan ke dashboard layanan terkait atau ke GitHub Secrets.
@@ -68,7 +68,7 @@ Project harus ada sebelum workflow bisa men-deploy ke dalamnya.
    npx wrangler@4 pages project create testpulse --production-branch main
    ```
    Alternatif lewat dashboard: **Workers & Pages** -> **Create**. Di halaman "Create an app", **jangan** pilih opsi di kotak tengah (opsi itu membuat *Worker*, bukan *Pages project*); klik link kecil **Continue to Pages** di bawahnya -> pilih upload langsung (**Upload assets** / Direct Upload, bukan "Connect to Git") -> nama `testpulse` -> unggah file **.zip** berisi satu file `index.html` apa saja -> **Deploy**. Pastikan **production branch** adalah `main`.
-2. Catat URL project. Biasanya `https://testpulse.pages.dev`. Jika nama sudah dipakai orang lain, Cloudflare menambahkan akhiran acak; pakai URL yang tertulis di dashboard.
+2. Catat URL project. Bila nama `testpulse` sudah dipakai orang lain, Cloudflare menambahkan akhiran acak (project ini mendapat `https://testpulse-d2p.pages.dev`); pakai URL yang tertulis di dashboard, bukan contoh di panduan ini.
 
 **Cek:** **Workers & Pages** menampilkan project `testpulse`. (Membuka URL-nya sekarang boleh masih menampilkan 404; web baru dipasang pada Langkah 8.)
 
@@ -87,7 +87,7 @@ Project harus ada sebelum workflow bisa men-deploy ke dalamnya.
 3. Pilih repo dan branch `main`. Render membaca `render.yaml` dan menampilkan service `testpulse-api` (plan **Free**, runtime Docker).
 4. Render meminta nilai variabel yang bertanda `sync: false`:
    - `DATABASE_URL`: connection string Neon dari Langkah 1.
-   - `APP_ORIGIN`: URL web dari Langkah 2, mis. `https://testpulse.pages.dev`. Nilai ini harus **persis** sama dengan origin yang dilihat browser, karena API menolak (403) request ubah-data dari origin lain. API memvalidasinya saat menyala: satu garis miring di akhir dibuang otomatis, tetapi path (`/app`), query, hash, atau skema selain `http(s)` membuat API gagal start dengan pesan jelas di Logs.
+   - `APP_ORIGIN`: URL web dari Langkah 2, mis. `https://testpulse-d2p.pages.dev`. Nilai ini harus **persis** sama dengan origin yang dilihat browser, karena API menolak (403) request ubah-data dari origin lain. API memvalidasinya saat menyala: satu garis miring di akhir dibuang otomatis, tetapi path (`/app`), query, hash, atau skema selain `http(s)` membuat API gagal start dengan pesan jelas di Logs.
    - `PROXY_SECRET`: nilai acak dari langkah 1.
 5. Klik **Apply** / **Deploy Blueprint**. Build pertama memakan beberapa menit.
 
@@ -95,9 +95,9 @@ Variabel lain sudah terisi dari `render.yaml`: `COOKIE_SECURE=true`, dan `RATE_L
 
 **Cek:**
 - Tab **Logs** berakhir dengan baris seperti `Server listening at http://0.0.0.0:10000` dan status service **Live**. Port di baris itu diisi Render lewat variabel `PORT` (biasanya `10000`; default `3000` hanya berlaku di lokal), jadi angkanya tidak harus `3000`.
-- Salin URL service (mis. `https://testpulse-api.onrender.com`; bisa berbeda jika nama sudah terpakai). URL ini juga dipakai sebagai `API_ORIGIN` (Langkah 4) dan secret `RENDER_API_URL` (Langkah 7). Lalu:
+- Salin URL service (mis. `https://<service-anda>.onrender.com`; bisa berbeda jika nama sudah terpakai). URL ini juga dipakai sebagai `API_ORIGIN` (Langkah 4) dan secret `RENDER_API_URL` (Langkah 7). Lalu:
   ```
-  curl https://testpulse-api.onrender.com/api/health
+  curl https://<service-anda>.onrender.com/api/health
   ```
   Hasil yang benar: `{"status":"ok","commit":"<SHA commit yang sedang berjalan>"}`. Field `commit` (dari `RENDER_GIT_COMMIT`) dipakai workflow deploy untuk memastikan revisi baru benar-benar aktif. Request pertama setelah service tidur bisa lambat (±1 menit). Jika `{"status":"error"}` (503), `DATABASE_URL` salah: perbaiki di **Environment** lalu deploy ulang.
 
@@ -106,7 +106,7 @@ Variabel lain sudah terisi dari `render.yaml`: `COOKIE_SECURE=true`, dan `RATE_L
 ## Langkah 4. Cloudflare Pages: isi `API_ORIGIN` dan `PROXY_SECRET`
 
 1. **Workers & Pages** -> project `testpulse` -> **Settings** -> **Variables and Secrets** -> **Add** (lingkungan **Production**).
-2. Tipe **Text**, **Variable name** `API_ORIGIN`, **Value** URL Render dari Langkah 3 (mis. `https://testpulse-api.onrender.com`, tanpa garis miring di akhir dan tanpa `/api`). Simpan.
+2. Tipe **Text**, **Variable name** `API_ORIGIN`, **Value** URL Render dari Langkah 3 (mis. `https://<service-anda>.onrender.com`, tanpa garis miring di akhir dan tanpa `/api`). Simpan.
 3. **Add** lagi: tipe **Secret** (terenkripsi), **Variable name** `PROXY_SECRET`, **Value** string yang **persis sama** dengan `PROXY_SECRET` di Render. Simpan.
 
 Variabel baru berlaku mulai deploy berikutnya (Langkah 8). Jika `API_ORIGIN` kosong, Pages Function membalas `502` dengan pesan "Layanan API belum dikonfigurasi".
@@ -138,10 +138,10 @@ Repo -> **Settings** -> **Secrets and variables** -> **Actions** -> **New reposi
 | Nama | Isi |
 | --- | --- |
 | `RENDER_DEPLOY_HOOK_URL` | URL Deploy Hook (Langkah 5) |
-| `RENDER_API_URL` | URL service Render dari Langkah 3, tanpa garis miring di akhir dan tanpa `/api`, mis. `https://testpulse-api.onrender.com`. Dipakai workflow untuk menunggu revisi API baru langsung ke Render, sebelum web di-deploy |
+| `RENDER_API_URL` | URL service Render dari Langkah 3, tanpa garis miring di akhir dan tanpa `/api`, mis. `https://<service-anda>.onrender.com`. Dipakai workflow untuk menunggu revisi API baru langsung ke Render, sebelum web di-deploy |
 | `CLOUDFLARE_API_TOKEN` | Token Pages:Edit (Langkah 6) |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID (Langkah 6) |
-| `PRODUCTION_URL` | URL web, tanpa garis miring di akhir, mis. `https://testpulse.pages.dev` |
+| `PRODUCTION_URL` | URL web, tanpa garis miring di akhir, mis. `https://testpulse-d2p.pages.dev` |
 | `SMOKE_EMAIL` | Email khusus akun smoke, mis. `smoke@contoh-anda.com` (tidak harus email sungguhan, tetapi pilih yang tidak dipakai orang lain dan **berbeda dari email akun pribadi Anda**, karena satu email hanya untuk satu akun; trik Gmail `nama+smoke@gmail.com` juga bisa) |
 | `SMOKE_PASSWORD` | Password kuat untuk akun smoke (8-128 karakter; buat acak, jangan pakai ulang password lain) |
 | `SMOKE_PUBLIC_SLUG` | `testpulse` |
@@ -165,10 +165,10 @@ Hasil yang diharapkan pada putaran ini: semua langkah hijau sampai **Verify prod
 
 **Cek manual:**
 ```
-curl https://testpulse.pages.dev/api/health          # {"status":"ok","commit":"<SHA>"} lewat Pages Function
-curl -I https://testpulse.pages.dev/                 # memuat 4 header: Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
+curl https://testpulse-d2p.pages.dev/api/health          # {"status":"ok","commit":"<SHA>"} lewat Pages Function
+curl -I https://testpulse-d2p.pages.dev/                 # memuat 4 header: Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
 ```
-Buka `https://testpulse.pages.dev` di browser: halaman masuk TestPulse tampil.
+Buka `https://testpulse-d2p.pages.dev` di browser: halaman masuk TestPulse tampil.
 
 Jika **Wait for the new API revision** habis waktu (10 menit): cek Logs dan status deploy di Render (build gagal? service masih menjalankan commit lama?), `RENDER_API_URL` (Langkah 7), dan `DATABASE_URL` (Langkah 3). Jika **Verify production through the Pages Function** yang habis waktu: cek `API_ORIGIN` dan `PROXY_SECRET` di Pages (Langkah 4). Lihat tabel masalah umum di bawah.
 
@@ -178,12 +178,12 @@ Jika **Wait for the new API revision** habis waktu (10 menit): cek Logs dan stat
 
 Dilakukan satu kali, lewat web production (bukan lewat script). Pemilik project showcase dan akun smoke sengaja dua akun berbeda: kredensial akun smoke tersimpan di GitHub Secrets, jadi jangan sampai ia memiliki (admin) project yang tampil di portfolio.
 
-1. Pakai akun **pribadi** Anda (daftar di `https://testpulse.pages.dev/register` jika belum punya). Ini bukan akun smoke.
+1. Pakai akun **pribadi** Anda (daftar di `https://testpulse-d2p.pages.dev/register` jika belum punya). Ini bukan akun smoke.
 2. Dengan akun pribadi itu buat project baru bernama `TestPulse`. Slug otomatis menjadi `testpulse` (harus sama dengan `SMOKE_PUBLIC_SLUG`).
 3. Project baru berstatus **privat**. Buka pengaturan project (**Settings**) dan ubah visibilitas menjadi **Publik**.
-4. Keluar, lalu daftar akun smoke di `https://testpulse.pages.dev/register` dengan **email dan password yang sama persis** dengan `SMOKE_EMAIL` / `SMOKE_PASSWORD`. Nama bebas (mis. `Smoke`).
+4. Keluar, lalu daftar akun smoke di `https://testpulse-d2p.pages.dev/register` dengan **email dan password yang sama persis** dengan `SMOKE_EMAIL` / `SMOKE_PASSWORD`. Nama bebas (mis. `Smoke`).
 5. Akun smoke **tidak perlu menjadi anggota** project mana pun, jadi jangan diundang: smoke hanya login, lalu membuka project publik sebagai pengunjung anonim (konteks browser baru tanpa cookie). Jika Anda tetap ingin akun smoke menjadi anggota, beri role `viewer`, bukan `admin` atau `tester`.
-6. **Cek:** buka `https://testpulse.pages.dev/p/testpulse` di jendela incognito (tanpa login). Lencana "publik" tampil.
+6. **Cek:** buka `https://testpulse-d2p.pages.dev/p/testpulse` di jendela incognito (tanpa login). Lencana "publik" tampil.
 
 Smoke test hanya membaca: ia tidak membuat atau menghapus data. Satu-satunya efek sampingnya adalah baris sesi yang dibuat setiap kali login (kedaluwarsa dalam 14 hari).
 
@@ -198,14 +198,14 @@ Batas 10 percobaan login/daftar per menit dihitung per IP klien. Di belakang pro
 
 Verifikasi setelah deploy (Langkah 8 atau 11 selesai):
 
-1. **Secret terpasang di kedua sisi.** Buka `https://testpulse.pages.dev/login` dan kirim 11 login salah berturut-turut dalam semenit dari browser Anda. Percobaan ke-11 harus menampilkan pesan terlalu banyak permintaan (HTTP 429). Tidak perlu akun asli.
+1. **Secret terpasang di kedua sisi.** Buka `https://testpulse-d2p.pages.dev/login` dan kirim 11 login salah berturut-turut dalam semenit dari browser Anda. Percobaan ke-11 harus menampilkan pesan terlalu banyak permintaan (HTTP 429). Tidak perlu akun asli.
 2. **Per IP, bukan global.** Segera setelah itu, dari jaringan lain (mis. hotspot HP) coba login salah sekali: harus 401 (pesan email/password salah), bukan 429. Jika jaringan lain juga kena 429, `PROXY_SECRET` di Pages tidak sama dengan di Render (atau belum terisi / belum di-deploy ulang) sehingga semua orang berbagi bucket peer.
 3. **Pemalsuan header tidak berguna.** Panggil Render langsung dengan IP palsu yang berganti-ganti (ganti URL dengan URL Render Anda):
    ```
    for i in $(seq 1 12); do curl -s -o /dev/null -w "%{http_code}\n" -X POST \
      -H "content-type: application/json" -H "x-tp-client-ip: 198.51.100.$i" -H "x-forwarded-for: 198.51.100.$i" \
      -d '{"email":"x@example.test","password":"salah-salah"}' \
-     https://testpulse-api.onrender.com/api/v1/auth/login; done
+     https://<service-anda>.onrender.com/api/v1/auth/login; done
    ```
    Hasil yang benar: `401` sepuluh kali lalu `429` (semua berbagi satu bucket walau IP palsunya berbeda). Jika semua `401`, API masih mempercayai header IP tanpa secret dan ada yang salah (periksa versi yang ter-deploy).
    Catatan: bucket ini milik peer langsung (proxy Render), jadi tunggu satu menit sebelum menguji lagi dan jangan jalankan saat pengguna lain sedang masuk.
@@ -229,11 +229,11 @@ Mulai sekarang, setiap push ke `main` yang membuat CI hijau men-deploy otomatis.
 Mulai Tahap 2, `deploy.yml` mengunggah hasil test CI TestPulse **ke TestPulse sendiri**, sehingga `/p/testpulse` di production menampilkan run nyata. Setelah smoke test lulus, workflow mengunduh artifact `allure-results-*` dari run CI yang memicu deploy, lalu menjalankan reporter CLI ([`packages/reporter`](../packages/reporter)) ke `PRODUCTION_URL`, project `testpulse`, branch `main`, dengan commit dan link run CI yang sesuai. Langkah ini butuh satu secret tambahan, `TESTPULSE_TOKEN`, yang **Anda sendiri** buat dan pasang. Jangan membagikan nilainya kepada siapa pun (termasuk asisten AI) dan jangan menempelkannya ke file, issue, atau chat.
 
 1. Masuk ke production sebagai **admin** project `testpulse` (akun pribadi pemilik project dari Langkah 9, bukan akun smoke). Hanya admin yang melihat bagian ini.
-2. Buka `https://testpulse.pages.dev/p/testpulse/settings`, bagian **Token CI**. Isi nama, misalnya `GitHub Actions deploy`, lalu klik **Buat token**.
+2. Buka `https://testpulse-d2p.pages.dev/p/testpulse/settings`, bagian **Token CI**. Isi nama, misalnya `GitHub Actions deploy`, lalu klik **Buat token**.
 3. Salin nilai token yang tampil (diawali `tp_`). Nilai itu **hanya tampil sekali**; server menyimpan hash-nya saja. Bila terlewat, cabut token itu dan buat yang baru.
 4. Di GitHub: repo -> **Settings** -> **Secrets and variables** -> **Actions** -> **New repository secret**, nama `TESTPULSE_TOKEN`, tempelkan nilainya, simpan. (Dengan GitHub CLI: `gh secret set TESTPULSE_TOKEN`, nilai diketik di prompt.) Secret ini **tidak** termasuk daftar wajib pada `Check required secrets`: bila kosong, langkah dogfooding dilewati dengan `::warning::` dan deploy tetap hijau.
 5. Picu deploy dari run CI, bukan dari **Run workflow**: **Actions** -> **CI** -> run terakhir di `main` -> **Re-run all jobs** (atau push commit baru ke `main`). Deploy yang dijalankan manual tidak punya run CI pemicu, sehingga dogfooding dilewati dengan `::warning::`. Artifact CI disimpan 7 hari; run yang lebih tua tidak bisa diunggah.
-6. **Cek:** pada run **Deploy**, langkah **Upload CI test results to TestPulse** mencetak `Laporan terkirim (N berkas): ... test, ... lulus, ...` dan URL run. Buka `https://testpulse.pages.dev/p/testpulse` di jendela incognito: dashboard menampilkan run itu. Pada deploy berikutnya smoke test **dashboard project testpulse menampilkan hasil run dari CI** berubah dari dilewati menjadi lulus.
+6. **Cek:** pada run **Deploy**, langkah **Upload CI test results to TestPulse** mencetak `Laporan terkirim (N berkas): ... test, ... lulus, ...` dan URL run. Buka `https://testpulse-d2p.pages.dev/p/testpulse` di jendela incognito: dashboard menampilkan run itu. Pada deploy berikutnya smoke test **dashboard project testpulse menampilkan hasil run dari CI** berubah dari dilewati menjadi lulus.
 
 Catatan:
 
@@ -255,7 +255,7 @@ Skrip memakai akun **tester atau admin** di project `testpulse` (akun pribadi pe
 2. Isi environment, lalu jalankan skrip:
 
    ```bash
-   export TP_BASE_URL=https://testpulse.pages.dev   # opsional; default https://testpulse-d2p.pages.dev. Isi dengan URL web Anda (harus sama dengan APP_ORIGIN di Render)
+   export TP_BASE_URL=https://testpulse-d2p.pages.dev   # opsional; default https://testpulse-d2p.pages.dev. Isi dengan URL web Anda (harus sama dengan APP_ORIGIN di Render)
    export TP_EMAIL=anda@contoh.com
    read -rs TP_PASSWORD && export TP_PASSWORD         # ketik password: tidak tampil dan tidak masuk riwayat shell
    node scripts/seed-dogfood-manual.mjs               # TP_SLUG opsional, default testpulse
@@ -283,7 +283,7 @@ Skrip memakai akun **admin** project `testpulse` (akun pribadi pemilik project d
 2. Isi environment, lalu jalankan skrip:
 
    ```bash
-   export TP_BASE_URL=https://testpulse.pages.dev   # opsional; default https://testpulse-d2p.pages.dev. Isi dengan URL web Anda (harus sama dengan APP_ORIGIN di Render); alamat ini juga menjadi link aplikasi di cycle
+   export TP_BASE_URL=https://testpulse-d2p.pages.dev   # opsional; default https://testpulse-d2p.pages.dev. Isi dengan URL web Anda (harus sama dengan APP_ORIGIN di Render); alamat ini juga menjadi link aplikasi di cycle
    export TP_EMAIL=anda@contoh.com
    read -rs TP_PASSWORD && export TP_PASSWORD         # ketik password: tidak tampil dan tidak masuk riwayat shell
    node scripts/seed-dogfood-crowd.mjs                # TP_SLUG opsional, default testpulse
@@ -333,7 +333,7 @@ Catatan:
 | `Check required secrets` gagal | Ada secret yang belum diisi atau salah ketik namanya (Langkah 7). |
 | `Wait for the new API revision` habis waktu | Render gagal build/jalan (lihat Logs dan status deploy), masih menjalankan commit lama, `DATABASE_URL` salah (503 `{"status":"error"}`), atau `RENDER_API_URL` salah. Pesan error menyebut commit yang terakhir terlihat. Perbaiki lalu **Run workflow**. |
 | `Verify production through the Pages Function` habis waktu | `API_ORIGIN` kosong/salah di Pages (502), `API_ORIGIN` menunjuk service lain (commit tidak sama), atau Pages belum selesai propagasi. Perbaiki lalu **Run workflow**. |
-| API tidak mau start; Logs Render menyebut `APP_ORIGIN harus berupa origin saja` | `APP_ORIGIN` memuat path, query, hash, atau skema selain `http(s)` (Langkah 3). Isi hanya origin, mis. `https://testpulse.pages.dev`. |
+| API tidak mau start; Logs Render menyebut `APP_ORIGIN harus berupa origin saja` | `APP_ORIGIN` memuat path, query, hash, atau skema selain `http(s)` (Langkah 3). Isi hanya origin, mis. `https://testpulse-d2p.pages.dev`. |
 | `/api/health` 502 dengan "Layanan API belum dikonfigurasi" | `API_ORIGIN` belum diisi pada lingkungan **Production** project Pages; isi lalu deploy ulang. |
 | `/api/health` 502 "API tidak dapat dihubungi" | Render sedang tidur/bangun atau mati. Tunggu ±1 menit dan coba lagi. |
 | Daftar/masuk dari web menghasilkan 403 `FORBIDDEN` | `APP_ORIGIN` di Render tidak sama persis dengan URL web (perhatikan `https` dan nama host; garis miring di akhir sudah ditoleransi). |

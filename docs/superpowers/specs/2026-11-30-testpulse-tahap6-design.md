@@ -131,6 +131,7 @@ Semua ditulis **di transaksi yang sama** dengan penyebabnya.
   | gagal | gagal | — |
 
   - Ingest diserialkan per (project, branch) dengan `pg_advisory_xact_lock` sebelum membaca run sebelumnya, sehingga upload paralel ke branch yang sama menghasilkan rangkaian transisi yang konsisten dengan urutan commit-nya.
+  - Bila semua run lama di branch itu sudah dihapus retensi 200 run, status sebelumnya diambil dari kejadian `run_failed`/`run_recovered` terakhir branch itu dalam 30 hari (ditambahkan 2026-12-24).
   - `payload`: `{ runName, failed, total, version }`.
 - **`flaky_new`:** test dengan `flakyInRun = true` di run ini yang **tidak punya hasil flaky lain di branch yang sama dalam 30 hari sebelumnya**. Satu kejadian per run, berisi `{ count, names }`, dengan sampai 5 nama dalam format `suite › nama`.
 - **Laporan crowd dikirim:** `crowd_report_submitted` dengan `{ number, title, cycleNumber, cycleTitle }`, ditulis di transaksi `submitReport`.

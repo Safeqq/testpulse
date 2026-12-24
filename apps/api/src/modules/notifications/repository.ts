@@ -1,7 +1,7 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Queryable } from "../../db/client.js";
 import { notificationEvents, runs, testCases, testResults } from "../../db/schema.js";
-import { newFlakyTests, runStatus, runTransition } from "./domain/events.js";
+import { newFlakyTests, runStatus, runTransition, type RunStatus } from "./domain/events.js";
 
 /**
  * Kunci transaksi per (project, branch) untuk ingest: upload ke branch yang sama diserialkan sehingga "run sebelumnya"
@@ -34,6 +34,38 @@ export async function writeEvents(tx: Queryable, events: NewEvent[]): Promise<vo
 }
 
 /**
+ * Status branch sebelum run ini. Bila semua run lama branch itu sudah dihapus retensi 200 run per project, dipakai
+ * kejadian transisi terakhirnya: setiap perubahan status menulis satu kejadian, jadi itulah status run terakhirnya.
+ * Null bila keduanya tidak ada (branch baru, atau kejadiannya sudah lewat 30 hari).
+ */
+async function previousStatus(tx: Queryable, input: { projectId: string; branch: string; runId: string }): Promise<RunStatus | null> {
+  const { projectId, branch, runId } = input;
+  const [run] = await tx
+    .select({ failed: runs.failed })
+    .from(runs)
+    .where(and(eq(runs.projectId, projectId), eq(runs.branch, branch), ne(runs.id, runId)))
+    .orderBy(desc(runs.createdAt), desc(runs.id))
+    .limit(1);
+  if (run) return runStatus(run);
+  const [event] = await tx
+    .select({ kind: notificationEvents.kind })
+    .from(notificationEvents)
+    .where(
+      and(
+        eq(notificationEvents.projectId, projectId),
+        eq(notificationEvents.branch, branch),
+        inArray(notificationEvents.kind, ["run_failed", "run_recovered"]),
+        // Kejadian kedaluwarsa bisa belum terhapus; jangan sampai hasilnya bergantung pada kapan pembersihan berjalan.
+        sql`${notificationEvents.createdAt} >= now() - interval '30 days'`,
+      ),
+    )
+    .orderBy(desc(notificationEvents.id))
+    .limit(1);
+  if (!event) return null;
+  return event.kind === "run_failed" ? "failed" : "passed";
+}
+
+/**
  * Kejadian dari satu run yang baru disimpan (spec Tahap 6 §5.2): transisi status branch dan test flaky baru. Hanya
  * menghitung; pemanggil menulisnya dengan `writeEvents` di akhir transaksi, dan sudah memegang `lockBranch`.
  */
@@ -50,13 +82,7 @@ export async function runEvents(
 ): Promise<NewEvent[]> {
   const { projectId, branch, runId } = input;
   const events: NewEvent[] = [];
-  const [previous] = await tx
-    .select({ failed: runs.failed })
-    .from(runs)
-    .where(and(eq(runs.projectId, projectId), eq(runs.branch, branch), ne(runs.id, runId)))
-    .orderBy(desc(runs.createdAt), desc(runs.id))
-    .limit(1);
-  const transition = runTransition(previous ? runStatus(previous) : null, runStatus(input.totals));
+  const transition = runTransition(await previousStatus(tx, input), runStatus(input.totals));
   if (transition) {
     events.push({
       projectId,

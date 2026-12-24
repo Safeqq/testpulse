@@ -3,6 +3,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { beforeAll, describe, expect, it } from "vitest";
 import { notificationEvents, runs } from "../../src/db/schema.js";
+import { RUN_RETENTION } from "../../src/modules/results/repository.js";
 import { createCycle, insertParticipant, setupCrowdProject } from "./crowd-helpers.js";
 import { createProject, createTestApp, registerUser, type RegisteredUser } from "./helpers.js";
 
@@ -93,6 +94,47 @@ describe("kejadian notifikasi ditulis di transaksi penyebabnya (spec Tahap 6 §5
     await uploadOk(project.slug, token, FAIL);
     const events = await eventsOf(project.id);
     expect(events.map((e) => [e.kind, e.branch])).toEqual([["run_failed", "main"]]);
+  });
+
+  // Retensi dihitung per project, jadi branch ramai bisa menghapus semua run branch yang jarang dipakai.
+  describe("run branch sepi sudah dihapus retensi", () => {
+    async function pushOutQuietBranch(project: ProjectDto, token: string) {
+      await app.db.execute(sql`
+        insert into runs (project_id, branch, duration_ms, total, passed, failed, skipped, flaky, created_at)
+        select ${project.id}, 'main', 1, 1, 1, 0, 0, 0, statement_timestamp() from generate_series(1, ${RUN_RETENTION})`);
+      await uploadOk(project.slug, token, PASS, "branch=main");
+      const branches = await app.db.selectDistinct({ branch: runs.branch }).from(runs).where(eq(runs.projectId, project.id));
+      expect(branches).toEqual([{ branch: "main" }]);
+    }
+    const quietKinds = async (projectId: string) =>
+      (await eventsOf(projectId)).filter((e) => e.branch === "sepi").map((e) => e.kind);
+
+    it("gagal lalu lulus tetap memunculkan run_recovered, walau ada kejadian flaky setelah kegagalannya", async () => {
+      const { project, token } = await setup();
+      await uploadOk(project.slug, token, junit([{ name: "a", status: "flaky" }, { name: "b", status: "failed" }]), "branch=sepi");
+      await pushOutQuietBranch(project, token);
+      await uploadOk(project.slug, token, PASS, "branch=sepi");
+      expect(await quietKinds(project.id)).toEqual(["run_failed", "flaky_new", "run_recovered"]);
+    });
+
+    it("gagal lalu gagal lagi tidak memunculkan run_failed kedua", async () => {
+      const { project, token } = await setup();
+      await uploadOk(project.slug, token, FAIL, "branch=sepi");
+      await pushOutQuietBranch(project, token);
+      await uploadOk(project.slug, token, FAIL, "branch=sepi");
+      expect(await quietKinds(project.id)).toEqual(["run_failed"]);
+    });
+
+    it("sudah pulih: lulus tidak memunculkan kejadian, gagal memunculkan run_failed baru", async () => {
+      const { project, token } = await setup();
+      await uploadOk(project.slug, token, FAIL, "branch=sepi");
+      await uploadOk(project.slug, token, PASS, "branch=sepi");
+      await pushOutQuietBranch(project, token);
+      await uploadOk(project.slug, token, PASS, "branch=sepi");
+      expect(await quietKinds(project.id)).toEqual(["run_failed", "run_recovered"]);
+      await uploadOk(project.slug, token, FAIL, "branch=sepi");
+      expect(await quietKinds(project.id)).toEqual(["run_failed", "run_recovered", "run_failed"]);
+    });
   });
 
   // Review Focus 2.

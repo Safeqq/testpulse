@@ -1,3 +1,4 @@
+import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { _electron, expect, test } from "@playwright/test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,24 @@ function packagedExecutable(): string {
   return join(RELEASE, "linux-unpacked", "testpulse-desktop");
 }
 
+/** Berkas yang memuat fuse: di macOS bundel `.app`, di OS lain executable-nya. */
+function fuseTarget(): string {
+  const executable = packagedExecutable();
+  return process.platform === "darwin" ? resolve(executable, "../../..") : executable;
+}
+
+const ENABLED = "1".charCodeAt(0);
+const DISABLED = "0".charCodeAt(0);
+
+test("aplikasi terpaket: Electron fuses menutup jalan menjalankan kode lain lewat aplikasi", async () => {
+  expect(await getCurrentFuseWire(fuseTarget())).toMatchObject({
+    [FuseV1Options.RunAsNode]: DISABLED,
+    [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: DISABLED,
+    [FuseV1Options.OnlyLoadAppFromAsar]: ENABLED,
+    [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: ENABLED,
+  });
+});
+
 test("aplikasi terpaket: jendela, tray, satu polling berhasil, keluar bersih", async () => {
   const executablePath = packagedExecutable();
   expect(existsSync(executablePath), `jalankan \`pnpm run pack\` dulu: ${executablePath}`).toBe(true);
@@ -30,6 +49,8 @@ test("aplikasi terpaket: jendela, tray, satu polling berhasil, keluar bersih", a
     args: process.platform === "linux" ? ["--no-sandbox"] : [],
     env: {
       ...process.env,
+      // Harus diabaikan (fuse runAsNode mati): bila dihormati, yang jalan adalah Node biasa, bukan aplikasi ini.
+      ELECTRON_RUN_AS_NODE: "1",
       TESTPULSE_DESKTOP_TEST: "1",
       TESTPULSE_DESKTOP_SMOKE: "1",
       TESTPULSE_DESKTOP_BASE_URL: api.url,

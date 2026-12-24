@@ -76,9 +76,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The macOS runner above is Apple Silicon, so the Intel .dmg of this build is started on an Intel runner.
+  smoke-mac-intel:
+    name: Smoke test (macOS Intel)
+    needs: build
+    uses: ./.github/workflows/desktop-smoke-mac-intel.yml
+
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, smoke-mac-intel]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Only this job may write (create the release); no secret besides GITHUB_TOKEN is used.

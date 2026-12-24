@@ -10,6 +10,14 @@ files:
   - resources/**
   - package.json
 npmRebuild: false
+# Menutup jalan memakai aplikasi ini untuk menjalankan kode lain: variabel lingkungan Node diabaikan, dan kode hanya
+# dimuat dari app.asar yang cocok dengan hash di dalam aplikasi (pemeriksaan hash: Windows dan macOS).
+# Tetap menyala: --inspect (smoke test menguji berkas rilis yang asli lewat itu) dan hak file:// (UI dimuat dari file).
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
 artifactName: TestPulse-Desktop-${version}-${os}-${arch}.${ext}
 win:
   target: nsis

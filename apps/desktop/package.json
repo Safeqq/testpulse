@@ -19,6 +19,7 @@
     "test:smoke": "playwright test -c test/smoke/playwright.config.ts"
   },
   "devDependencies": {
+    "@electron/fuses": "1.8.0",
     "@pact-foundation/pact": "^17.1.4",
     "@playwright/test": "^1.55.0",
     "@stryker-mutator/core": "^10.1.1",

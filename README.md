@@ -275,7 +275,7 @@ Seluruh lapisan berjalan otomatis di [CI](.github/workflows/ci.yml); detail dan 
 | Contract (web, reporter, dan desktop sebagai consumer) | Pact JS | `apps/web/test/contract`, `packages/reporter/test/contract`, `apps/desktop/test/contract`, `apps/api/test/contract` |
 | E2E (3 browser) + aksesibilitas dua tema + gate CSP | Playwright (POM) + axe | `tests/e2e`, `tests/pages`, `tests/support` |
 | E2E desktop (Electron terhadap stack Docker) | Playwright `_electron` | `tests/desktop` |
-| Smoke aplikasi terpaket (Windows, macOS, Ubuntu) | Playwright `_electron` + API tiruan | `apps/desktop/test/smoke` |
+| Smoke aplikasi terpaket (Windows, macOS, Ubuntu; saat rilis juga Mac Intel) dan Electron fuses | Playwright `_electron` + API tiruan | `apps/desktop/test/smoke` |
 | Proxy dan paritas header | Vitest | `apps/web/test/functions` |
 | Visual regression (12 halaman, dua tema, desktop dan HP) | Playwright `toHaveScreenshot()` di container resmi | `tests/visual`, `scripts/visual.sh` |
 | Performa (gate p95 upload dan baca, termasuk bug, versi, perbandingan, case, run manual, crowdtesting, dan feed desktop) | k6 | `tests/perf` |

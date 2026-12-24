@@ -273,9 +273,9 @@ Catatan:
 - **Pemulihan bila skrip terlanjur dijalankan sebelum baris CI `0.4.0` ada:** case dibuat tanpa tautan (keluaran "belum ada automated test yang cocok"). Setelah run CI `0.4.0` tampil di halaman Versi, jalankan skrip sekali lagi: case aktif yang belum tertaut dan kini punya padanan ditautkan lewat `PATCH` ("sudah ada; kini tertaut ke automated test"), tanpa membuat case ganda. Case yang sudah tertaut atau diarsipkan tidak diubah, dan jalan berikutnya tidak mengubah apa pun.
 - Skrip membuat data sungguhan di production. Jangan dijalankan terhadap project yang bukan milik Anda, dan jangan dijalankan dari CI.
 
-## Langkah 14. Dogfooding crowdtesting: buka cycle "Uji TestPulse 0.5.0" (Tahap 5, dilakukan pemilik repo)
+## Langkah 14. Dogfooding crowdtesting: buka cycle "Uji TestPulse \<versi\>" (Tahap 5, dilakukan pemilik repo)
 
-Mulai Tahap 5, project `testpulse` membuka cycle crowdtesting publik untuk TestPulse sendiri. Skrip [`scripts/seed-dogfood-crowd.mjs`](../scripts/seed-dogfood-crowd.mjs) membuat cycle **"Uji TestPulse 0.5.0"** lewat API (link ke production, instruksi alur: daftar, buat project, upload JUnit via curl, bug, test manual; cakupan; di luar cakupan: serangan DoS dan social engineering; lingkungan Chrome, Firefox, Safari, dan HP; versi aplikasi dari `package.json` root), lalu membukanya sehingga tampil di `/crowd`.
+Mulai Tahap 5, project `testpulse` membuka cycle crowdtesting publik untuk TestPulse sendiri. Skrip [`scripts/seed-dogfood-crowd.mjs`](../scripts/seed-dogfood-crowd.mjs) membuat cycle **"Uji TestPulse \<versi\>"** (versi dari `package.json` root, sekarang 0.6.0) lewat API (link ke production, instruksi alur: daftar, buat project, upload JUnit via curl, bug, test manual; cakupan; di luar cakupan: serangan DoS dan social engineering; lingkungan Chrome, Firefox, Safari, dan HP; versi aplikasi dari `package.json` root), lalu membukanya sehingga tampil di `/crowd`.
 
 Skrip memakai akun **admin** project `testpulse` (akun pribadi pemilik project dari Langkah 9, bukan akun smoke; membuat dan membuka cycle khusus admin), dengan email dan password yang Anda isi di environment shell lokal. Jangan menaruhnya di berkas repo, issue, atau chat; skrip tidak mencetak password maupun cookie sesi.
 
@@ -316,6 +316,7 @@ Installer untuk Windows, macOS, dan Linux dibangun oleh [`desktop-release.yml`](
    ```
 
 4. **Cek:** di tab **Actions**, workflow **Desktop release** hijau. Di **Releases** ada "TestPulse Desktop desktop-v0.6.0" berisi satu `.exe`, dua `.dmg` (Apple Silicon `arm64` dan Intel `x64`), satu `.AppImage`, dan `SHA256SUMS`.
+   Sebelum rilis terbit, `.dmg` Intel juga dijalankan di Mac Intel. Untuk memeriksa rilis yang sudah terbit, jalankan workflow **Desktop smoke (macOS Intel)** dengan nama tag-nya.
 5. Pasang di komputer Anda sendiri, masuk lewat **Masuk dengan browser**, dan pantau project `testpulse`. Setiap deploy yang mengunggah hasil CI (Langkah 12) memunculkan notifikasi bila statusnya berubah.
 
 Catatan:

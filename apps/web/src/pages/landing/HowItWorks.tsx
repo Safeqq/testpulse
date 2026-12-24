@@ -1,3 +1,4 @@
+import { stepStyle } from "@/lib/motion";
 import { SectionHeading } from "./SectionHeading";
 
 const STEPS = [
@@ -17,19 +18,33 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section aria-labelledby="landing-how-title" data-testid="landing-how-it-works" className="grid gap-8">
-      <SectionHeading id="landing-how-title" eyebrow="Cara kerja" title="Tiga langkah dari nol ke dashboard" />
-      <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <section
+      aria-labelledby="landing-how-title"
+      data-testid="landing-how-it-works"
+      className="grid gap-10 lg:grid-cols-[1fr_1.35fr] lg:gap-16"
+    >
+      <div className="lg:sticky lg:top-28 lg:self-start">
+        <SectionHeading id="landing-how-title" title="Tiga langkah dari nol ke dashboard" />
+      </div>
+      <ol className="m-0 grid list-none p-0">
         {STEPS.map((step, index) => (
-          <li key={step.title} className="min-w-0 rounded-xl border bg-card p-5 text-card-foreground shadow-sm">
+          <li key={step.title} data-reveal="" className="group relative flex gap-5 pb-12 last:pb-0 sm:gap-7">
+            {/* Garis penghubung yang tergambar turun ke langkah berikutnya. */}
             <span
               aria-hidden="true"
-              className="flex size-9 items-center justify-center rounded-full bg-primary text-base font-semibold text-primary-foreground"
+              style={stepStyle(1)}
+              className="grow-y absolute top-14 bottom-2 left-[1.4375rem] w-0.5 rounded-full bg-signal-ok/40 group-last:hidden"
+            />
+            <span
+              aria-hidden="true"
+              className="flex size-12 shrink-0 items-center justify-center rounded-full border bg-card font-display text-lg font-medium text-link shadow-sm"
             >
               {index + 1}
             </span>
-            <h3 className="mt-4 text-base font-semibold tracking-tight">{step.title}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">{step.description}</p>
+            <div className="min-w-0 pt-2">
+              <h3 className="text-xl font-semibold tracking-tight">{step.title}</h3>
+              <p className="mt-2 max-w-[52ch] text-pretty text-muted-foreground">{step.description}</p>
+            </div>
           </li>
         ))}
       </ol>

@@ -2,6 +2,7 @@ import { Menu, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Backdrop } from "@/components/Backdrop";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,7 @@ function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-card text-card-foreground">
+    <header className="sticky top-0 z-40 border-b bg-background/85 text-foreground backdrop-blur-xl">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -65,7 +66,7 @@ function Header() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
         <Link
           to="/"
-          className="flex items-center gap-2 rounded-md text-lg font-semibold tracking-tight text-foreground no-underline hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
+          className="flex items-center gap-2 rounded-md font-display text-lg font-semibold tracking-tight text-foreground no-underline hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
         >
           <BrandMark />
           <span>TestPulse</span>
@@ -163,6 +164,7 @@ function Header() {
 export function Layout() {
   return (
     <>
+      <Backdrop />
       <Header />
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-8 outline-hidden">
         <Outlet />

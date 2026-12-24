@@ -95,11 +95,13 @@ export function TrendChart({ points }: { points: StatsDto["points"] }) {
             <polyline
               key={`${segment[0]!.x}`}
               points={segment.map((p) => `${p.x},${p.y}`).join(" ")}
+              // Panjang dinormalkan ke 1 agar animasi menggambar garis (kelas `draw`) tidak bergantung pada datanya.
+              pathLength={1}
               fill="none"
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
-              className="stroke-link forced-colors:stroke-[color:CanvasText]"
+              className="draw stroke-link forced-colors:stroke-[color:CanvasText]"
             />
           ) : null,
         )}

@@ -35,6 +35,8 @@ Tampilan memakai Tailwind CSS v4 dan komponen shadcn/ui dengan dua tema: **teran
 
 Pengunjung yang belum masuk melihat **landing page** di `/` (sebelumnya langsung dialihkan ke halaman masuk); pengguna yang sudah masuk melihat daftar project.
 
+Di hero landing ada **monitor denyut yang hidup**: setiap denyut mewakili satu run CI (data contoh). Saat ada run gagal, panel memerah dan notifikasi muncul, lalu semuanya kembali hijau ketika CI pulih. Bagian lain muncul saat digulir. Animasinya CSS dan `requestAnimationFrame` tanpa library tambahan, bisa dijeda lewat tombol di panel, dan tidak berjalan bila perangkat meminta gerak dikurangi (`prefers-reduced-motion`).
+
 | | Terang | Gelap |
 |---|---|---|
 | **Landing page** (`/`) | ![Landing page, tema terang](docs/images/landing-light.png) | ![Landing page, tema gelap](docs/images/landing-dark.png) |

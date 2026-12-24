@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useReveal } from "@/lib/motion";
 import { Features } from "./landing/Features";
 import { Footer } from "./landing/Footer";
 import { Hero } from "./landing/Hero";
@@ -19,8 +20,10 @@ export function LandingPage() {
     };
   }, []);
 
+  const root = useReveal<HTMLDivElement>();
+
   return (
-    <div className="grid grid-cols-1 gap-16 sm:gap-20">
+    <div ref={root} className="grid grid-cols-1 gap-28 sm:gap-36">
       <Hero />
       <Features />
       <HowItWorks />

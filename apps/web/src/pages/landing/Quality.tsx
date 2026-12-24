@@ -1,6 +1,7 @@
 import { Code2, Dna, ExternalLink, FileText, GitBranch, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { stepStyle } from "@/lib/motion";
 import { SectionHeading } from "./SectionHeading";
 
 const REPO = "https://github.com/Safeqq/testpulse";
@@ -53,17 +54,19 @@ function ExternalLinkButton({
 
 export function Quality() {
   return (
-    <section aria-labelledby="landing-quality-title" data-testid="landing-quality" className="grid gap-8">
-      <SectionHeading id="landing-quality-title" eyebrow="Kualitas" title="Dibangun dengan standar QA">
+    <section aria-labelledby="landing-quality-title" data-testid="landing-quality" className="grid gap-10 sm:gap-12">
+      <SectionHeading id="landing-quality-title" title="Dibangun dengan standar QA">
         TestPulse diuji berlapis, dari unit sampai production. Semua hasilnya terbuka untuk diperiksa.
       </SectionHeading>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10">
-        <ol className="grid min-w-0 content-start justify-items-center gap-1.5 lg:col-span-3" aria-label="Piramida test, dari puncak ke dasar">
-          {TIERS.map((tier) => (
+        <ol data-reveal="" className="grid min-w-0 content-start justify-items-center gap-1.5 lg:col-span-3" aria-label="Piramida test, dari puncak ke dasar">
+          {TIERS.map((tier, index) => (
             <li
               key={tier.label}
-              className={`w-full min-w-0 rounded-lg border px-4 py-2.5 text-center text-foreground ${tier.width} ${tier.tint}`}
+              // Tersusun dari dasar ke puncak.
+              style={stepStyle(TIERS.length - 1 - index)}
+              className={`step w-full min-w-0 rounded-lg border px-4 py-2.5 text-center text-foreground ${tier.width} ${tier.tint}`}
             >
               <span className="block text-sm font-semibold">{tier.label}</span>
               <span className="block text-xs text-foreground">{tier.detail}</span>
@@ -71,8 +74,8 @@ export function Quality() {
           ))}
         </ol>
 
-        <div className="grid min-w-0 content-start gap-6 lg:col-span-2">
-          <div className="rounded-xl border bg-card p-5 text-card-foreground shadow-sm">
+        <div data-reveal="" className="grid min-w-0 content-start gap-6 lg:col-span-2">
+          <div className="rounded-2xl border bg-card p-6 text-card-foreground shadow-sm">
             <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
               <ShieldCheck aria-hidden="true" className="size-5 text-link" />
               Jumlah test (snapshot)
@@ -81,7 +84,7 @@ export function Quality() {
               {SNAPSHOT.rows.map((row) => (
                 <div key={row.label} className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{row.label}</dt>
-                  <dd className="font-mono text-xl font-semibold tabular-nums">{row.value}</dd>
+                  <dd className="font-mono text-3xl font-medium tracking-tight tabular-nums">{row.value}</dd>
                 </div>
               ))}
             </dl>

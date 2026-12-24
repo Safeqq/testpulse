@@ -53,7 +53,7 @@ export function RegisterPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-md py-4 md:py-10" aria-labelledby="register-title">
+    <section className="enter mx-auto w-full max-w-md py-4 md:py-10" aria-labelledby="register-title">
       <Card>
         <CardHeader className="items-center text-center">
           <BrandMark size={40} />

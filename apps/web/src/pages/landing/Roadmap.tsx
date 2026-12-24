@@ -1,5 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { stepStyle } from "@/lib/motion";
 import { SectionHeading } from "./SectionHeading";
 
 const STAGES = [
@@ -13,31 +13,33 @@ const STAGES = [
 
 export function Roadmap() {
   return (
-    <section aria-labelledby="landing-roadmap-title" data-testid="landing-roadmap" className="grid gap-8">
-      <SectionHeading id="landing-roadmap-title" eyebrow="Roadmap" title="Dikerjakan bertahap" />
-      <ol className="grid max-w-2xl gap-0">
-        {STAGES.map((item, index) => {
-          const last = index === STAGES.length - 1;
-          return (
-            <li key={item.stage} className="relative flex gap-4 pb-6 last:pb-0">
-              {!last ? <span aria-hidden="true" className="absolute top-8 bottom-0 left-[0.8125rem] w-px bg-border" /> : null}
+    <section aria-labelledby="landing-roadmap-title" data-testid="landing-roadmap" className="grid gap-10 sm:gap-12">
+      <SectionHeading id="landing-roadmap-title" title="Dikerjakan bertahap" />
+      {/* Garis tegak di layar sempit, mendatar di layar lebar. */}
+      <div data-reveal="" className="relative">
+        <span aria-hidden="true" className="grow-y absolute top-3 bottom-10 left-[0.6875rem] w-0.5 bg-signal-ok/40 lg:hidden" />
+        <span aria-hidden="true" className="grow-x absolute top-[0.6875rem] right-[16%] left-3 hidden h-0.5 bg-signal-ok/40 lg:block" />
+        <ol className="relative m-0 grid list-none gap-7 p-0 lg:grid-cols-6 lg:gap-5">
+          {STAGES.map((item, index) => (
+            <li key={item.stage} className="flex min-w-0 gap-4 lg:flex-col">
               <span
                 aria-hidden="true"
-                className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-background"
+                style={stepStyle(index / 2)}
+                className="step flex size-6 shrink-0 items-center justify-center rounded-full bg-background"
               >
                 <CheckCircle2 className="size-6 text-link" />
               </span>
-              <div className="min-w-0 pt-0.5">
-                <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold">Tahap {item.stage}</span>
-                  <Badge variant="default">Live</Badge>
+              <div className="min-w-0">
+                <p className="flex items-baseline gap-2 text-sm">
+                  <span className="font-semibold">Tahap {item.stage}</span>
+                  <span className="text-xs text-link">Live</span>
                 </p>
-                <p className="mt-0.5 text-sm text-muted-foreground">{item.title}</p>
+                <p className="mt-1 text-sm text-pretty text-muted-foreground">{item.title}</p>
               </div>
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

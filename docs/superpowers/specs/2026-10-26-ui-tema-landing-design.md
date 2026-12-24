@@ -134,6 +134,8 @@ Semua suite yang ada (unit, integration, API, contract, E2E 3 browser, ZAP, smok
 5. **Responsif:** di viewport 375×812, landing dan header tidak menimbulkan scroll horizontal (`document.documentElement.scrollWidth <= innerWidth`); menu mobile bisa dibuka dan berisi navigasi utama.
 
 ### 7.3 Tidak termasuk
+> **Pembaruan 24 Desember 2026** (permintaan pemilik repo: lebih futuristik, modern, elegan, dengan animasi di beranda). Token warna §3.1 dan CSP tidak berubah. Yang ditambah: font judul Funnel Display, latar kisi dan cahaya aksen (`Backdrop`), permukaan dengan kilau tepi, serta landing baru dengan monitor denyut hidup (`LiveConsole`), kartu fitur berukuran tidak sama dengan ilustrasi, dan kemunculan saat digulir (`useReveal`). Semua gerak mati pada `prefers-reduced-motion`, dan monitor punya tombol jeda (WCAG 2.2.2).
+
 Visual regression otomatis (tetap Tahap 3), animasi berat, gambar OG, lighthouse/performance budget (Tahap 2 bersama k6).
 
 ## 8. Dokumentasi

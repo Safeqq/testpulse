@@ -14,6 +14,10 @@ export type FeatureSlug =
 /** Landing page `/` untuk pengunjung anonim. */
 export class LandingPage {
   readonly hero: Locator;
+  /** Monitor denyut di hero; `data-status` = hasil run terakhir. */
+  readonly console: Locator;
+  /** Tombol jeda/lanjut monitor; tidak ada saat gerak dikurangi. */
+  readonly consoleToggle: Locator;
   readonly ctaRegister: Locator;
   readonly ctaDemo: Locator;
   readonly features: Locator;
@@ -27,6 +31,8 @@ export class LandingPage {
 
   constructor(private readonly page: Page) {
     this.hero = page.getByTestId("landing-hero");
+    this.console = page.getByTestId("live-console");
+    this.consoleToggle = page.getByTestId("live-console-toggle");
     this.ctaRegister = page.getByTestId("landing-cta-register");
     this.ctaDemo = page.getByTestId("landing-cta-demo");
     this.features = page.getByTestId("landing-features");

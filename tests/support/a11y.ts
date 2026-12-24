@@ -8,7 +8,13 @@ const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
  * `legacy`: untuk Electron, yang tidak bisa membuka tab bantu yang dipakai axe (hanya berpengaruh pada iframe lintas origin).
  */
 export async function expectNoA11yViolations(page: Page, options: { legacy?: boolean } = {}): Promise<void> {
+  // Latar dekoratif bergradien (Backdrop, cahaya panel landing) membuat axe menyerah menilai kontras teks di atasnya
+  // ("incomplete", bukan pelanggaran). Disembunyikan selama pemeriksaan supaya kontras tetap dinilai terhadap warna latarnya.
+  const setBackdrop = (hidden: boolean) =>
+    page.evaluate((h) => document.querySelectorAll<HTMLElement>("[data-backdrop]").forEach((el) => (el.hidden = h)), hidden);
+  await setBackdrop(true);
   const results = await new AxeBuilder({ page }).setLegacyMode(options.legacy ?? false).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  await setBackdrop(false);
   const blocking = results.violations
     .filter((v) => v.impact && BLOCKING_IMPACTS.has(v.impact))
     .map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(" ")) }));

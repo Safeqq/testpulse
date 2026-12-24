@@ -199,7 +199,58 @@ test.describe("Landing page", () => {
     expect(visited.filter((url) => url !== "/login")).toEqual([]);
   });
 
+  test("monitor di hero bergerak dan bisa dijeda lalu dilanjutkan", async ({ page }) => {
+    const landing = new LandingPage(page);
+    await landing.goto();
+    const strip = landing.console.locator("g[clip-path] > g");
+    const position = () => strip.getAttribute("transform");
+
+    const start = await position();
+    await expect.poll(position).not.toBe(start);
+    // Skenarionya: run gagal datang dalam beberapa detik pertama, disusul notifikasi, lalu CI pulih.
+    await expect(landing.console).toHaveAttribute("data-status", "failed", { timeout: 15_000 });
+    await expect(landing.console.getByText("CI gagal di main")).toBeVisible();
+
+    await landing.consoleToggle.click();
+    await expect(landing.consoleToggle).toHaveAccessibleName("Lanjutkan animasi");
+    const paused = await position();
+    await page.waitForTimeout(400);
+    expect(await position()).toBe(paused);
+
+    await landing.consoleToggle.click();
+    await expect(landing.consoleToggle).toHaveAccessibleName("Jeda animasi");
+    await expect.poll(position).not.toBe(paused);
+  });
+
+  test("bagian di bawah layar muncul saat digulir", async ({ page }) => {
+    const landing = new LandingPage(page);
+    await landing.goto();
+    const hidden = landing.roadmap.locator("[data-reveal]:not([data-revealed])");
+    await expect(hidden).not.toHaveCount(0);
+    await expect(hidden.first()).toHaveCSS("opacity", "0");
+
+    await landing.footer.scrollIntoViewIfNeeded();
+    await expect(hidden).toHaveCount(0);
+    await expect(landing.roadmap.locator("[data-reveal]").last()).toHaveCSS("opacity", "1");
+  });
+
+  test("dengan gerak dikurangi semua isi langsung tampil dan monitor diam", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const landing = new LandingPage(page);
+    await landing.goto();
+
+    await expect(landing.consoleToggle).toHaveCount(0);
+    await expect(landing.console.getByText("CI pulih di main")).toBeVisible();
+    const strip = landing.console.locator("g[clip-path] > g");
+    const position = await strip.getAttribute("transform");
+    await page.waitForTimeout(400);
+    expect(await strip.getAttribute("transform")).toBe(position);
+    for (const section of await page.locator("[data-reveal]").all()) await expect(section).toHaveCSS("opacity", "1");
+  });
+
   test("landing lolos pemeriksaan aksesibilitas di kedua tema", async ({ page, expectNoA11yViolationsInBothThemes }) => {
+    // Gerak dikurangi: semua bagian tampil penuh, jadi axe menilai seluruh halaman, bukan hanya yang sudah digulir.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const landing = new LandingPage(page);
     await landing.goto();
     await expectNoA11yViolationsInBothThemes(page);
@@ -209,6 +260,7 @@ test.describe("Landing page", () => {
     page,
     expectNoA11yViolationsInBothThemes,
   }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 375, height: 812 });
     const landing = new LandingPage(page);
     await landing.goto();

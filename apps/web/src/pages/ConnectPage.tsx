@@ -26,7 +26,7 @@ export function ConnectPage() {
   const [params, setParams] = useSearchParams();
   const code = params.get("code")?.trim() ?? "";
   return (
-    <section className="mx-auto w-full max-w-md py-4 md:py-10" aria-labelledby="connect-title">
+    <section className="enter mx-auto w-full max-w-md py-4 md:py-10" aria-labelledby="connect-title">
       <Card>
         <CardHeader className="items-center text-center">
           <MonitorSmartphone className="size-10 text-primary" aria-hidden="true" />

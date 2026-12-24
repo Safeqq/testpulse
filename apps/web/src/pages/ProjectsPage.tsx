@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadError } from "../components/LoadError";
 import { api } from "../lib/api";
+import { stepStyle, trackSpotlight } from "../lib/motion";
 import { useDocumentTitle } from "../lib/forms";
 import { useLoad } from "../lib/useLoad";
 
@@ -46,9 +47,9 @@ export function ProjectsPage() {
         </EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="project-list">
-          {load.data.map((project) => (
-            <li key={project.id} className="min-w-0" data-testid={`project-item-${project.slug}`}>
-              <Card className="relative h-full gap-3 p-5 transition-colors focus-within:border-ring hover:border-ring">
+          {load.data.map((project, index) => (
+            <li key={project.id} style={stepStyle(Math.min(index, 8))} className="enter min-w-0" data-testid={`project-item-${project.slug}`}>
+              <Card onPointerMove={trackSpotlight} className="spotlight h-full gap-3 p-5 transition-colors focus-within:border-ring">
                 <div className="min-w-0">
                   <Link
                     to={`/p/${project.slug}`}

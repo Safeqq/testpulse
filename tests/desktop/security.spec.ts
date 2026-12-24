@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
 import { expectNoA11yViolations } from "../support/a11y.js";
 import { attachCspGuard, describeViolation } from "../support/csp.js";
 import { expect, test, waitConnected } from "../support/desktop.js";
+
+const { version: appVersion } = JSON.parse(
+  readFileSync(new URL("../../apps/desktop/package.json", import.meta.url), "utf8"),
+) as { version: string };
 
 interface DesktopWindow {
   testpulse: { openWeb(path: string): Promise<{ opened: boolean }> };
@@ -57,7 +62,7 @@ test.describe("Aplikasi desktop: pengamanan Electron", () => {
       await expect(d.window.getByTestId("settings-save")).toBeVisible();
       await expectNoA11yViolations(d.window, { legacy: true });
       await d.window.getByRole("button", { name: "Tentang" }).click();
-      await expect(d.window.getByTestId("about-version")).toHaveText("0.6.0");
+      await expect(d.window.getByTestId("about-version")).toHaveText(appVersion);
       await expectNoA11yViolations(d.window, { legacy: true });
     }
     expect(guard.violations().map(describeViolation)).toEqual([]);

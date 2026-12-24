@@ -71,7 +71,7 @@ Update 2026-12-24: M5, M6, M7, M8, M11 and M12 are fixed, and so is the base URL
 Update 2026-12-24 (after the 0.6.0 release): M1 and the rest of M10 are fixed.
 
 - M1: Ruling: when retention has deleted every earlier run of a branch, its status comes from the last `run_failed`/`run_recovered` event of the last 30 days; run retention itself is unchanged — keeping the newest run per branch would let storage grow with the number of branches — cost if wrong: a branch quiet for more than 30 days whose runs are gone still starts over as a new branch. `flaky_new` can still repeat for such a branch (events keep only five test names).
-- M10: Ruling: fuses turn off `ELECTRON_RUN_AS_NODE` and `NODE_OPTIONS` and load code only from an integrity-checked app.asar; `--inspect` stays on because the smoke test drives the released file through it, and the extra `file://` privileges stay on because the UI is loaded from a file — cost if wrong: someone who can already start programs as the user can still attach a debugger. In installers from the release after 0.6.0.
+- M10: Ruling: fuses turn off `ELECTRON_RUN_AS_NODE` and `NODE_OPTIONS` and load code only from an integrity-checked app.asar; `--inspect` stays on because the smoke test drives the released file through it, and the extra `file://` privileges stay on because the UI is loaded from a file — cost if wrong: someone who can already start programs as the user can still attach a debugger. In installers from 0.6.1.
 
 - M1 retention of 200 runs can break fail/recover pairing on a quiet branch
 - M5 auto-start checkbox does nothing on Linux; on macOS the window opens at every login

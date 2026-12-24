@@ -301,28 +301,28 @@ Catatan:
 
 - Judul cycle memuat versi dari `package.json` root. Sejak rilis Tahap 6 nilainya `0.6.0`, jadi skrip membuat cycle "Uji TestPulse 0.6.0"; cycle `0.5.0` yang mungkin sudah ada tidak diubah.
 
-## Langkah 15. Rilis TestPulse Desktop: buat tag `desktop-v0.6.0` (Tahap 6, dilakukan pemilik repo)
+## Langkah 15. Rilis TestPulse Desktop: buat tag `desktop-v<versi>` (Tahap 6, dilakukan pemilik repo)
 
 Installer untuk Windows, macOS, dan Linux dibangun oleh [`desktop-release.yml`](../.github/workflows/desktop-release.yml) saat ada tag `desktop-v*`. Workflow itu tidak butuh secret tambahan; ia hanya memakai `GITHUB_TOKEN` bawaan.
 
-1. Pastikan CI hijau di `main`, deploy `0.6.0` selesai, dan `/connect` di production mengarahkan pengunjung anonim ke halaman masuk.
-2. Pastikan `version` di `apps/desktop/package.json` sama dengan versi pada tag. Tag yang berbeda ditolak di langkah pertama workflow.
+1. Pastikan CI hijau di `main` untuk commit yang akan dirilis, deploy-nya selesai, dan `/connect` di production mengarahkan pengunjung anonim ke halaman masuk.
+2. Pastikan `version` di `apps/desktop/package.json` sama dengan versi pada tag (contoh di bawah memakai `0.6.1`). Tag yang berbeda ditolak di langkah pertama workflow.
 3. Buat dan dorong tag:
 
    ```bash
    git switch main && git pull
-   git tag desktop-v0.6.0
-   git push origin desktop-v0.6.0
+   git tag desktop-v0.6.1
+   git push origin desktop-v0.6.1
    ```
 
-4. **Cek:** di tab **Actions**, workflow **Desktop release** hijau. Di **Releases** ada "TestPulse Desktop desktop-v0.6.0" berisi satu `.exe`, dua `.dmg` (Apple Silicon `arm64` dan Intel `x64`), satu `.AppImage`, dan `SHA256SUMS`.
+4. **Cek:** di tab **Actions**, workflow **Desktop release** hijau. Di **Releases** ada "TestPulse Desktop desktop-v0.6.1" berisi satu `.exe`, dua `.dmg` (Apple Silicon `arm64` dan Intel `x64`), satu `.AppImage`, dan `SHA256SUMS`.
    Sebelum rilis terbit, `.dmg` Intel juga dijalankan di Mac Intel. Untuk memeriksa rilis yang sudah terbit, jalankan workflow **Desktop smoke (macOS Intel)** dengan nama tag-nya.
 5. Pasang di komputer Anda sendiri, masuk lewat **Masuk dengan browser**, dan pantau project `testpulse`. Setiap deploy yang mengunggah hasil CI (Langkah 12) memunculkan notifikasi bila statusnya berubah.
 
 Catatan:
 
 - Installer tidak ditandatangani dengan sertifikat berbayar, jadi OS memberi peringatan saat pertama dibuka. Cara membukanya ada di [README](../README.md#fitur-tahap-6-aplikasi-desktop).
-- Untuk rilis berikutnya, naikkan `version` di `apps/desktop/package.json` lebih dulu. Jangan memindahkan tag yang sudah dirilis.
+- Untuk rilis berikutnya, naikkan `version` di `apps/desktop/package.json` lebih dulu. Versi `package.json` root tidak perlu ikut naik kalau API dan web tidak dirilis. Jangan memindahkan tag yang sudah dirilis.
 - Tidak ada auto-update: pengguna mengunduh versi baru sendiri.
 
 ---

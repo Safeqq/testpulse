@@ -1,6 +1,6 @@
 {
   "name": "@testpulse/desktop",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "type": "module",
   "description": "TestPulse Desktop: companion di system tray (notifikasi CI gagal/pulih, test flaky baru, laporan crowd).",

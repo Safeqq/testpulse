@@ -297,7 +297,7 @@ function KnownIssuesPanel({ cycleId }: { cycleId: string }) {
       {issues.state === "error" ? <LoadError error={issues.error} fallback="Gagal memuat daftar." onRetry={issues.reload} /> : null}
       {issues.state === "ready" ? (
         shown.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">{query.trim() === "" ? "Belum ada laporan yang diterima." : "Tidak ada yang cocok."}</p>
+          <p className="m-0 text-sm text-muted-foreground">{query.trim() === "" ? "Tim belum menampilkan masalah apa pun di sini." : "Tidak ada yang cocok."}</p>
         ) : (
           <ul className="m-0 grid list-none gap-2 p-0">
             {shown.map((issue, i) => (

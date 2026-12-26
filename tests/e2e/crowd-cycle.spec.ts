@@ -77,7 +77,8 @@ test.describe("Crowdtesting: halaman cycle publik", () => {
     const seed = await seedCrowd(api);
     const cycle = seed.cycles[0]!;
     const tester = await joinedTester(api, cycle);
-    await acceptedReport(api, seed, cycle, tester, "critical", "Checkout gagal di Safari");
+    const accepted = await acceptedReport(api, seed, cycle, tester, "critical", "Checkout gagal di Safari");
+    await api.showCrowdReport(seed.owner, seed.project.slug, accepted);
 
     const { page } = await signedInPage(tester);
     await page.goto(`/crowd/c/${cycle.id}`);

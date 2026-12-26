@@ -409,6 +409,7 @@ export function createContractStates(db: Db): ContractStates {
       reporterId: TINI.id,
       title: "Tombol bayar error",
       ...CROWD_REPORT_FIELDS,
+      hideFromKnownIssues: false,
       submittedAt: at(2),
       updatedAt: at(2),
     });

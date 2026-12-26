@@ -1,6 +1,6 @@
 # ADR 0007: Crowdtesting dengan visibilitas cycle sendiri, privasi tester, poin dari severity final, anti-spam terkunci, dan deskripsi bug dari server
 
-- **Status:** Diterima
+- **Status:** Diterima; visibilitas laporan yang diterima diperketat oleh [ADR 0009](./0009-laporan-crowd-hanya-untuk-tim-dan-pelapornya.md)
 - **Tanggal:** 2026-11-24
 
 ## Konteks

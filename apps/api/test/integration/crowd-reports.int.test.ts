@@ -337,7 +337,7 @@ describe("API laporan crowd", () => {
         cycle: { number: cycle.number, title: cycle.title },
         bug: null,
         duplicateOf: null,
-        hideFromKnownIssues: false,
+        hideFromKnownIssues: true,
         triagedBy: null,
         nextSubmittedNumber: c.number,
       });

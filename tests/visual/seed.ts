@@ -267,8 +267,10 @@ async function seedCrowdProject(api: TestApi, owner: TestUser): Promise<CrowdSee
       suggestedSeverity: r.suggested,
       links: [{ url: "https://video.example.com/rekaman-qris", title: "Rekaman layar" }],
     });
-    if (r.severity) await api.triage(owner, slug, report.number, { version: report.version, decision: "accept", severity: r.severity });
-    else reportNumber = report.number;
+    if (r.severity) {
+      const accepted = await api.triage(owner, slug, report.number, { version: report.version, decision: "accept", severity: r.severity });
+      await api.showCrowdReport(owner, slug, accepted);
+    } else reportNumber = report.number;
   }
   return {
     slug,

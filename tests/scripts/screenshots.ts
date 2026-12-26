@@ -493,6 +493,13 @@ async function seedCrowd(cookie: string): Promise<number> {
     }
     const triaged = await api(`/projects/${SLUG}/crowd-reports/${number}/triage`, { method: "POST", cookie, body: { version, decision: "accept" } });
     await expectOk(triaged, `terima laporan ${report.title}`);
+    const accepted = (await triaged.json()) as { version: number };
+    const shown = await api(`/projects/${SLUG}/crowd-reports/${number}`, {
+      method: "PATCH",
+      cookie,
+      body: { version: accepted.version, hideFromKnownIssues: false },
+    });
+    await expectOk(shown, `tampilkan laporan ${report.title}`);
   }
   const comment = await api(`/projects/${SLUG}/crowd-reports/${waiting}/comments`, {
     method: "POST",

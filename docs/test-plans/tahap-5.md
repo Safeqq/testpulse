@@ -68,7 +68,7 @@ Singkatan lapisan: **U** unit, **I** integration, **A** API (Playwright request)
 | REP-03 | Anti-spam: 10 menunggu, 50 per cycle, 30 per 24 jam; 9 `submitted` + 5 kiriman paralel | `429 RATE_LIMITED` dengan pesan yang menyebut batas; batas diuji tepat; paralel: tepat 1 lolos; UI menampilkan pesan batas dan isian tetap | U, I, A, C, E | [limits.test.ts](../../apps/api/src/modules/crowd/domain/limits.test.ts), crowd-reports.int.test.ts, crowd.spec.ts, crowd.pact.test.ts, crowd-report.spec.ts |
 | REP-04 | Cycle ditutup saat form terbuka (Review Focus 3) | Kirim → `409 CYCLE_NOT_OPEN`; pesan "Cycle sudah ditutup"; isian tetap terlihat; tombol kirim nonaktif | I, C, E | crowd-reports.int.test.ts, crowd.pact.test.ts, crowd-report.spec.ts |
 | REP-05 | Laporan orang lain | Peserta lain, anggota project, dan pengguna lain: `404 REPORT_NOT_FOUND`; UI "Laporan tidak ditemukan" | I, A, C, E | crowd-reports.int.test.ts, authorization.spec.ts, crowd.pact.test.ts, crowd-report.spec.ts |
-| REP-06 | Masalah yang sudah diketahui | Hanya laporan diterima yang tidak disembunyikan (judul, severity, waktu), terbaru dulu, bisa dicari di form laporan; disembunyikan → hilang | I, C, E | crowd-public.int.test.ts, crowd.pact.test.ts, crowd-report.spec.ts, [crowd-flow.spec.ts](../../tests/e2e/crowd-flow.spec.ts) |
+| REP-06 | Masalah yang sudah diketahui | Bawaan tersembunyi; hanya laporan diterima yang ditampilkan tim (judul, severity, waktu), terbaru dulu, bisa dicari di form laporan; disembunyikan lagi → hilang; migrasi menyembunyikan laporan lama | I, C, E | crowd-public.int.test.ts, crowd.pact.test.ts, crowd-report.spec.ts, [crowd-flow.spec.ts](../../tests/e2e/crowd-flow.spec.ts) |
 
 ### 4.4 Triase dan komentar
 
@@ -80,6 +80,7 @@ Singkatan lapisan: **U** unit, **I** integration, **A** API (Playwright request)
 | TRI-04 | Duplikat | Target harus di cycle yang sama, dikirim lebih dulu (termasuk `submittedAt` sama dengan nomor lebih kecil), bukan dirinya, berstatus `submitted`/`accepted` (`400 fields.duplicateOf`); UI hanya menawarkan kandidat sah, bisa dicari nomor atau judul | U, I, E | reports.test.ts, crowd-triage.int.test.ts, crowd-flow.spec.ts |
 | TRI-05 | Antrian dan "Simpan & berikutnya" | Antrian default `submitted` terlama dulu, filter status, severity, dan cari; `nextSubmittedNumber` berputar; tanpa laporan berikutnya kembali ke antrian | I, C, E | crowd-reports.int.test.ts, crowd.pact.test.ts, crowd-team.spec.ts, crowd-flow.spec.ts |
 | TRI-06 | Komentar | Pelapor dan tester ke atas menulis; viewer hanya membaca; hapus milik sendiri; komentar dua arah terlihat di kedua sisi | I, A, C, E | crowd-reports.int.test.ts, authorization.spec.ts, crowd.pact.test.ts, crowd-flow.spec.ts |
+| TRI-07 | Laporan hanya untuk tim dan pelapornya ([ADR 0009](../adr/0009-laporan-crowd-hanya-untuk-tim-dan-pelapornya.md)) | Project publik: bug dari laporan crowd tidak ada di daftar, pencarian, dan label bagi anonim, pengguna lain, dan pelapornya, detail dan aktivitasnya `404 BUG_NOT_FOUND`; semua anggota tetap melihatnya; bug biasa tetap publik; pelapor duplikat hanya melihat nomor laporan orang lain | I, E | crowd-triage.int.test.ts, crowd-flow.spec.ts |
 
 ### 4.5 Reputasi
 
@@ -87,7 +88,7 @@ Singkatan lapisan: **U** unit, **I** integration, **A** API (Playwright request)
 |---|---|---|---|---|
 | REQ-01 | Poin dan tingkat penerimaan | 1/3/5/8 dari severity final; ditolak, duplikat, dan ditarik 0; tingkat penerimaan `null` tanpa keputusan | U, I | [reputation.test.ts](../../apps/api/src/modules/crowd/domain/reputation.test.ts), crowd-public.int.test.ts |
 | REQ-02 | Leaderboard | Urutan poin, jumlah diterima, lalu waktu poin terakhir dicapai; top 50 + posisi saya; hanya poin > 0; global di-cache 30 detik dengan baris saya segar; tabel tetap tampil bila daftar kosong tetapi ada baris saya | U, I, A, C, E | reputation.test.ts, crowd-public.int.test.ts, crowd.spec.ts, crowd.pact.test.ts, crowd-public.spec.ts, crowd-flow.spec.ts |
-| REQ-03 | Profil tester | Nama, poin, tingkat penerimaan, jumlah cycle, 10 laporan diterima terbaru tanpa yang disembunyikan; pengguna tanpa laporan diterima: profil kosong, bukan 404 | I, C, E | crowd-public.int.test.ts, crowd.pact.test.ts, crowd-public.spec.ts |
+| REQ-03 | Profil tester | Nama, poin, tingkat penerimaan, jumlah cycle, 10 laporan diterima terbaru yang ditampilkan tim; pengguna tanpa laporan diterima: profil kosong, bukan 404 | I, C, E | crowd-public.int.test.ts, crowd.pact.test.ts, crowd-public.spec.ts |
 
 ### 4.6 Privasi, keamanan, dan otorisasi
 

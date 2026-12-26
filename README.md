@@ -97,7 +97,7 @@ Di PowerShell: `$env:TESTPULSE_TOKEN = Read-Host "Token CI"`, lalu jalankan `nod
 
 ## Fitur Tahap 3: bug tracker dan perbandingan versi
 
-**Bug tracker** (`/p/:slug/bugs`; tester dan admin menulis, semua anggota dan pengunjung project publik membaca):
+**Bug tracker** (`/p/:slug/bugs`; tester dan admin menulis, semua anggota dan pengunjung project publik membaca, kecuali bug dari laporan crowd yang hanya untuk anggota):
 
 - Bug dibuat manual atau dari test yang gagal lewat tombol **Laporkan bug** (judul, deskripsi, severity, serta tautan ke test dan run terisi otomatis) di detail run, perbandingan, dan riwayat test. Test yang punya bug aktif menampilkan badge **Bug #12 · Open** di halaman hasil test.
 - Status tetap `open` → `in_progress` → `resolved` → `closed` (plus buka ulang) dengan resolusi (`fixed`, `wont_fix`, `duplicate`, `cannot_reproduce`), prioritas, severity, assignee, label, link, komentar Markdown, dan riwayat perubahan. Edit bersamaan dijaga (`409 BUG_CONFLICT`); status bug tidak pernah berubah otomatis.
@@ -144,7 +144,8 @@ Di PowerShell: `$env:TP_EMAIL = "..."; $env:TP_PASSWORD = Read-Host "Password"`,
 
 - **Cycle** `CY-<n>`: judul, ringkasan, 1 sampai 5 link aplikasi yang diuji (web staging, APK, dan sejenisnya), instruksi dan cakupan dalam Markdown, lingkungan target, versi aplikasi, dan waktu berakhir opsional. Cycle dibuat sebagai draf, lalu **dibuka**, **ditutup**, dan bisa **dibuka ulang**. Cycle yang sudah punya laporan tidak bisa dihapus agar poin penguji tetap utuh.
 - **Visibilitas sendiri**: cycle yang dibuka tampil di direktori publik `/crowd` walau project-nya privat. Yang terbuka hanya isi cycle; hasil CI, bug, test case, dan anggota tetap tertutup, dan nama project tampil tanpa link ([ADR 0007](docs/adr/0007-crowdtesting-visibilitas-privasi-dan-anti-spam.md)).
-- **Triase** (`/p/:slug/crowd-reports/:number`): **terima** dengan severity final dan prioritas, yang langsung membuat bug Tahap 3 berlabel `crowd` dengan asal yang tercatat; **tolak** dengan alasan dan catatan; tandai **duplikat** dari laporan yang lebih dulu; **kembalikan** ke antrian; sembunyikan dari daftar masalah yang diketahui. **Simpan & berikutnya** membawa ke laporan berikutnya di antrian. Dua anggota yang menerima bersamaan menghasilkan tepat satu bug.
+- **Laporan hanya untuk tim dan pelapornya**: orang lain tidak bisa membacanya, juga setelah laporan menjadi bug di project publik ([ADR 0009](docs/adr/0009-laporan-crowd-hanya-untuk-tim-dan-pelapornya.md)).
+- **Triase** (`/p/:slug/crowd-reports/:number`): **terima** dengan severity final dan prioritas, yang langsung membuat bug Tahap 3 berlabel `crowd` dengan asal yang tercatat; **tolak** dengan alasan dan catatan; tandai **duplikat** dari laporan yang lebih dulu; **kembalikan** ke antrian; dan, bila tim mau, tampilkan judulnya di daftar masalah yang diketahui. **Simpan & berikutnya** membawa ke laporan berikutnya di antrian. Dua anggota yang menerima bersamaan menghasilkan tepat satu bug.
 - **Peserta** bisa dikeluarkan dengan alasan; dashboard punya kartu "Crowdtesting" (cycle berlangsung, menunggu triase, diterima 30 hari terakhir).
 
 **Untuk penguji dari luar tim** (`/crowd`):

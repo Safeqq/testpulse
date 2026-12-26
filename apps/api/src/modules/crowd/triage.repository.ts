@@ -110,7 +110,7 @@ export async function triageReport(
   });
 }
 
-/** Menyembunyikan laporan diterima dari "Masalah yang sudah diketahui" (spec §5.3). */
+/** Menampilkan atau menyembunyikan judul laporan diterima di "Masalah yang sudah diketahui" (spec §5.3); bawaan tersembunyi. */
 export async function setHidden(
   db: Db,
   input: { projectId: string; number: number; body: HideBody },

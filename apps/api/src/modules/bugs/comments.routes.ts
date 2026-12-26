@@ -17,9 +17,9 @@ const forbidden = () => new AppError(403, "FORBIDDEN", "Anda tidak punya izin un
 
 type CommentParams = { slug: string; number: string; id: string };
 
-/** Komentar tidak ketemu: 404 BUG_NOT_FOUND bila bug-nya yang tidak ada, selain itu 404 COMMENT_NOT_FOUND. */
+/** Komentar tidak ketemu (hanya dipakai rute tulis, jadi pemanggilnya anggota): 404 BUG_NOT_FOUND bila bug-nya yang tidak ada, selain itu 404 COMMENT_NOT_FOUND. */
 async function missingComment(app: FastifyInstance, projectId: string, number: number): Promise<AppError> {
-  return (await findBugId(app.db, projectId, number)) ? commentNotFound() : bugNotFound();
+  return (await findBugId(app.db, projectId, number, true)) ? commentNotFound() : bugNotFound();
 }
 
 /**
@@ -35,13 +35,13 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
     "/projects/:slug/bugs/:number/activity",
     readAccess,
     async (req): Promise<ActivityPageDto> => {
-      const { project } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
+      const { project, role } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
       const number = parseBugNumber(req.params.number);
       const { cursor } = req.query;
       const after = cursor === undefined ? undefined : decodeActivityCursor(cursor);
       if (after === null) throw fieldError("cursor", "Cursor tidak valid");
 
-      const bugId = await findBugId(app.db, project.id, number);
+      const bugId = await findBugId(app.db, project.id, number, role !== null);
       if (!bugId) throw bugNotFound();
 
       const rows = await listActivity(app.db, {

@@ -586,7 +586,8 @@ export const crowdReports = pgTable(
     triageNote: text("triage_note"),
     duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => crowdReports.id, { onDelete: "set null" }),
     bugId: uuid("bug_id").references((): AnyPgColumn => bugs.id, { onDelete: "set null" }),
-    hideFromKnownIssues: boolean("hide_from_known_issues").notNull().default(false),
+    // Laporan hanya untuk tim dan pelapornya: judulnya baru tampil publik bila tim memilihnya (ADR 0009).
+    hideFromKnownIssues: boolean("hide_from_known_issues").notNull().default(true),
     triagedBy: uuid("triaged_by").references(() => users.id, { onDelete: "set null" }),
     triagedAt: timestamp("triaged_at", { withTimezone: true }),
     // Penghitung konkurensi optimistis (409 REPORT_CONFLICT).

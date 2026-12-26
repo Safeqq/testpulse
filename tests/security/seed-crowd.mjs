@@ -70,10 +70,15 @@ const report = await expect(
   201,
   "submit report",
 );
-await expect(
+const accepted = await expect(
   await owner("POST", `/projects/${project.slug}/crowd-reports/${report.number}/triage`, { version: report.version, decision: "accept" }),
   200,
   "accept report",
+);
+await expect(
+  await owner("PATCH", `/projects/${project.slug}/crowd-reports/${report.number}`, { version: accepted.version, hideFromKnownIssues: false }),
+  200,
+  "show report",
 );
 
 console.log(`cycle_id=${cycle.id}`);

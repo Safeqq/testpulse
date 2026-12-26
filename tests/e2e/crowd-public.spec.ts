@@ -82,7 +82,7 @@ test.describe("Crowdtesting: leaderboard, profil, dan ringkasan saya", () => {
     const seed = await seedCrowd(api);
     const cycle = seed.cycles[0]!;
     const tester = await joinedTester(api, cycle);
-    await acceptedReport(api, seed, cycle, tester, "minor", "Laporan kecil");
+    await api.showCrowdReport(seed.owner, seed.project.slug, await acceptedReport(api, seed, cycle, tester, "minor", "Laporan kecil"));
 
     const { page } = await signedInPage(tester);
     await page.goto("/crowd/leaderboard");
@@ -124,7 +124,8 @@ test.describe("Crowdtesting: leaderboard, profil, dan ringkasan saya", () => {
     const seed = await seedCrowd(api);
     const tester = await api.register({ name: "Nama-tester-yang-sangat-panjang-tanpa-spasi-sama-sekali" });
     await api.joinCycle(tester, seed.cycles[0]!.id);
-    await acceptedReport(api, seed, seed.cycles[0]!, tester, "blocker", "J".repeat(190));
+    const accepted = await acceptedReport(api, seed, seed.cycles[0]!, tester, "blocker", "J".repeat(190));
+    await api.showCrowdReport(seed.owner, seed.project.slug, accepted);
     const context = await newContext(await mobileContextOptions(tester));
     const page = await context.newPage();
     await page.goto("/crowd/leaderboard");

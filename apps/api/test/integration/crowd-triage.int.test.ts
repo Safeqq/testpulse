@@ -1,4 +1,4 @@
-import { bugDto, crowdReportDto, knownIssuesPageDto, leaderboardDto, teamCrowdReportDto, testerProfileDto, type CrowdReportDto, type TeamCycleDto } from "@testpulse/shared";
+import { activityPageDto, bugDto, bugsPageDto, crowdReportDto, knownIssuesPageDto, leaderboardDto, teamCrowdReportDto, testerProfileDto, type CrowdReportDto, type TeamCycleDto } from "@testpulse/shared";
 import type { FastifyInstance } from "fastify";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildCrowdBugDescription } from "../../src/modules/crowd/domain/bug-description.js";
@@ -166,6 +166,26 @@ describe("API triase laporan crowd", () => {
       expect(mine.duplicateOf).toEqual({ number: s.report.number, title: "Laporan asli" });
     });
 
+    it("duplikat dari laporan orang lain: pelapor melihat nomornya saja, judul hanya bila tim menampilkannya", async () => {
+      const s = await setup({ title: "Rahasia orang lain" });
+      const accepted = teamCrowdReportDto.parse((await triage(s, s.report.number, { version: 1, decision: "accept" })).json());
+      const other = await registerUser(app);
+      await pub("POST", `/cycles/${s.cycle.id}/join`, other, { acceptRules: true });
+      const dup = crowdReportDto.parse((await pub("POST", `/cycles/${s.cycle.id}/reports`, other, reportBody({ title: "Kembar" }))).json());
+      await triage(s, dup.number, { version: 1, decision: "duplicate", duplicateOf: s.report.number });
+
+      const seen = await pub("GET", `/reports/${dup.id}`, other);
+      expect(crowdReportDto.parse(seen.json()).duplicateOf).toEqual({ number: s.report.number, title: null });
+      expect(seen.body).not.toContain("Rahasia orang lain");
+      // Tim tetap melihat judulnya.
+      const team = await teamRequest(app, "GET", s.fx, `/crowd-reports/${dup.number}`, s.fx.viewer.cookie);
+      expect(teamCrowdReportDto.parse(team.json()).duplicateOf).toEqual({ number: s.report.number, title: "Rahasia orang lain" });
+
+      await teamRequest(app, "PATCH", s.fx, `/crowd-reports/${s.report.number}`, s.fx.tester.cookie, { version: accepted.version, hideFromKnownIssues: false });
+      const shown = crowdReportDto.parse((await pub("GET", `/reports/${dup.id}`, other)).json());
+      expect(shown.duplicateOf).toEqual({ number: s.report.number, title: "Rahasia orang lain" });
+    });
+
     it("kembalikan dari rejected/duplicate → submitted, field triase dikosongkan; dari accepted → 409 INVALID_TRIAGE", async () => {
       const s = await setup();
       const rejected = teamCrowdReportDto.parse(
@@ -187,8 +207,8 @@ describe("API triase laporan crowd", () => {
     });
   });
 
-  describe("sembunyikan dari masalah diketahui", () => {
-    it("hanya accepted; tersembunyi hilang dari masalah diketahui & profil, poin tetap", async () => {
+  describe("tampilkan di masalah diketahui", () => {
+    it("hanya accepted; bawaan tersembunyi dari masalah diketahui & profil, tampil hanya bila tim memilihnya", async () => {
       const s = await setup();
       expectError(
         await teamRequest(app, "PATCH", s.fx, `/crowd-reports/${s.report.number}`, s.fx.tester.cookie, { version: 1, hideFromKnownIssues: true }),
@@ -196,18 +216,25 @@ describe("API triase laporan crowd", () => {
         "INVALID_TRIAGE",
       );
       const accepted = teamCrowdReportDto.parse((await triage(s, s.report.number, { version: 1, decision: "accept", severity: "major" })).json());
-      const before = knownIssuesPageDto.parse((await pub("GET", `/cycles/${s.cycle.id}/known-issues`)).json());
-      expect(before.items).toHaveLength(1);
+      expect(accepted.hideFromKnownIssues).toBe(true);
+      const known = async () => knownIssuesPageDto.parse((await pub("GET", `/cycles/${s.cycle.id}/known-issues`)).json()).items;
+      const profile = async () => testerProfileDto.parse((await pub("GET", `/testers/${s.crowd.user.id}`)).json());
+      expect(await known()).toHaveLength(0);
+      expect(await profile()).toMatchObject({ points: 3, recentAccepted: [] });
 
-      const hidden = await teamRequest(app, "PATCH", s.fx, `/crowd-reports/${s.report.number}`, s.fx.tester.cookie, {
-        version: accepted.version,
-        hideFromKnownIssues: true,
-      });
-      expect(hidden.statusCode, hidden.body).toBe(200);
-      expect(teamCrowdReportDto.parse(hidden.json()).hideFromKnownIssues).toBe(true);
-      expect(knownIssuesPageDto.parse((await pub("GET", `/cycles/${s.cycle.id}/known-issues`)).json()).items).toHaveLength(0);
-      const profile = testerProfileDto.parse((await pub("GET", `/testers/${s.crowd.user.id}`)).json());
-      expect(profile).toMatchObject({ points: 3, recentAccepted: [] });
+      const setHidden = async (version: number, hideFromKnownIssues: boolean) => {
+        const res = await teamRequest(app, "PATCH", s.fx, `/crowd-reports/${s.report.number}`, s.fx.tester.cookie, { version, hideFromKnownIssues });
+        expect(res.statusCode, res.body).toBe(200);
+        return teamCrowdReportDto.parse(res.json());
+      };
+      const shown = await setHidden(accepted.version, false);
+      expect(shown.hideFromKnownIssues).toBe(false);
+      expect((await known()).map((i) => i.title)).toEqual(["Tombol simpan error"]);
+      expect((await profile()).recentAccepted.map((r) => r.title)).toEqual(["Tombol simpan error"]);
+
+      await setHidden(shown.version, true);
+      expect(await known()).toHaveLength(0);
+      expect(await profile()).toMatchObject({ points: 3, recentAccepted: [] });
     });
   });
 
@@ -218,6 +245,44 @@ describe("API triase laporan crowd", () => {
       expect((await teamRequest(app, "DELETE", s.fx, `/bugs/${accepted.bug!.number}`, s.fx.admin.cookie)).statusCode).toBe(204);
       const after = teamCrowdReportDto.parse((await teamRequest(app, "GET", s.fx, `/crowd-reports/${s.report.number}`, s.fx.admin.cookie)).json());
       expect(after).toMatchObject({ status: "accepted", bug: null, points: 3 });
+    });
+
+    it("project publik: bug dari laporan crowd hanya terbaca anggota; bug biasa tetap publik", async () => {
+      const s = await setup({ title: "Isi laporan rahasia" }, "public");
+      const accepted = teamCrowdReportDto.parse((await triage(s, s.report.number, { version: 1, decision: "accept" })).json());
+      const crowdBug = accepted.bug!.number;
+      const normal = await teamRequest(app, "POST", s.fx, "/bugs", s.fx.tester.cookie, { title: "Bug biasa", labels: ["ui"] });
+      const normalBug = bugDto.parse(normal.json()).number;
+      const comment = await teamRequest(app, "POST", s.fx, `/bugs/${crowdBug}/comments`, s.fx.tester.cookie, { body: "Catatan tim" });
+      expect(comment.statusCode, comment.body).toBe(201);
+
+      // Anonim, orang login lain, dan pelapornya sendiri (ia membaca laporannya di /crowd, bukan bug tim).
+      const stranger = await registerUser(app);
+      for (const cookie of [null, stranger.cookie, s.crowd.cookie]) {
+        for (const query of ["?status=all", "?status=all&label=crowd", "?status=all&q=rahasia", "?status=all&sort=priority"]) {
+          const list = await teamRequest(app, "GET", s.fx, `/bugs${query}`, cookie);
+          expect(list.statusCode, list.body).toBe(200);
+          expect(list.body).not.toContain("Isi laporan rahasia");
+        }
+        const all = bugsPageDto.parse((await teamRequest(app, "GET", s.fx, "/bugs?status=all", cookie)).json());
+        expect(all.bugs.map((b) => b.number)).toEqual([normalBug]);
+        expectError(await teamRequest(app, "GET", s.fx, `/bugs/${crowdBug}`, cookie), 404, "BUG_NOT_FOUND");
+        expectError(await teamRequest(app, "GET", s.fx, `/bugs/${crowdBug}/activity`, cookie), 404, "BUG_NOT_FOUND");
+        expect((await teamRequest(app, "GET", s.fx, "/bugs/labels", cookie)).json()).toEqual(["ui"]);
+        expect((await teamRequest(app, "GET", s.fx, `/bugs/${normalBug}`, cookie)).statusCode).toBe(200);
+        expect((await teamRequest(app, "GET", s.fx, `/bugs/${normalBug}/activity`, cookie)).statusCode).toBe(200);
+      }
+
+      for (const member of [s.fx.viewer, s.fx.tester, s.fx.admin]) {
+        const all = bugsPageDto.parse((await teamRequest(app, "GET", s.fx, "/bugs?status=all", member.cookie)).json());
+        expect(all.bugs.map((b) => b.number).toSorted()).toEqual([crowdBug, normalBug].toSorted());
+        expect(bugDto.parse((await teamRequest(app, "GET", s.fx, `/bugs/${crowdBug}`, member.cookie)).json()).title).toBe("Isi laporan rahasia");
+        const activity = activityPageDto.parse((await teamRequest(app, "GET", s.fx, `/bugs/${crowdBug}/activity`, member.cookie)).json());
+        expect(activity.items).not.toHaveLength(0);
+        expect((await teamRequest(app, "GET", s.fx, "/bugs/labels", member.cookie)).json()).toEqual(["crowd", "ui"]);
+      }
+      // Pelapor tetap bisa membaca laporannya sendiri.
+      expect((await pub("GET", `/reports/${s.report.id}`, s.crowd)).statusCode).toBe(200);
     });
 
     it("viewer 403; bukan anggota publik 403; anonim publik 401", async () => {

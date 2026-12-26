@@ -33,6 +33,7 @@ const RESOLUTION_REQUIRED = "Resolusi wajib diisi untuk status ini";
  * pembawa token diperlakukan seperti anonim. Akses project diputuskan sebelum body/query divalidasi, agar non-anggota
  * project privat selalu mendapat 404. Detail bug (dengan `testHint` yang membaca riwayat hasil test) berjalan dalam
  * transaksi baca-saja ber-`statement_timeout` seperti query baca berat lain; terlampaui → 503.
+ * Bug dari laporan crowd hanya terbaca anggota: bagi yang lain bug itu tidak ada (404, tidak di daftar, ADR 0009).
  */
 export async function bugRoutes(app: FastifyInstance, opts: ReadRoutesOptions = {}): Promise<void> {
   const readAccess = { preHandler: [loadUser] };
@@ -40,7 +41,7 @@ export async function bugRoutes(app: FastifyInstance, opts: ReadRoutesOptions = 
   const statementTimeoutMs = opts.statementTimeoutMs ?? READ_STATEMENT_TIMEOUT_MS;
 
   app.get<{ Params: { slug: string } }>("/projects/:slug/bugs", readAccess, async (req): Promise<BugsPageDto> => {
-    const { project } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
+    const { project, role } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
     const { cursor, ...query } = parseOrThrow(bugListQuery, req.query);
     const after = cursor === undefined ? undefined : decodeBugCursor(cursor, query.sort);
     if (after === null) throw fieldError("cursor", "Cursor tidak valid");
@@ -48,6 +49,7 @@ export async function bugRoutes(app: FastifyInstance, opts: ReadRoutesOptions = 
     const rows = await listBugs(app.db, {
       projectId: project.id,
       userId: req.user?.id ?? null,
+      isMember: role !== null,
       query,
       ...(after ? { after } : {}),
       limit: BUGS_PAGE_SIZE + 1,
@@ -73,17 +75,17 @@ export async function bugRoutes(app: FastifyInstance, opts: ReadRoutesOptions = 
   });
 
   app.get<{ Params: { slug: string } }>("/projects/:slug/bugs/labels", readAccess, async (req): Promise<string[]> => {
-    const { project } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
-    return listLabels(app.db, project.id, MAX_LABELS);
+    const { project, role } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
+    return listLabels(app.db, project.id, role !== null, MAX_LABELS);
   });
 
   app.get<{ Params: { slug: string; number: string } }>(
     "/projects/:slug/bugs/:number",
     readAccess,
     async (req): Promise<BugDto> => {
-      const { project } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
+      const { project, role } = await resolveProject(app.db, req.params.slug, req.user, "project:read");
       const number = parseBugNumber(req.params.number);
-      const bug = await withStatementTimeout(app.db, statementTimeoutMs, (db) => findBugByNumber(db, project.id, number));
+      const bug = await withStatementTimeout(app.db, statementTimeoutMs, (db) => findBugByNumber(db, project.id, number, role !== null));
       if (!bug) throw bugNotFound();
       return bug;
     },

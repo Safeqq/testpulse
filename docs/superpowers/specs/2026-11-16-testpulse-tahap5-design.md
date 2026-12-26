@@ -2,6 +2,7 @@
 
 - **Tanggal:** 2026-11-16
 - **Status:** Draft, menunggu review
+- **Perubahan 2026-12-26:** bug dari laporan crowd hanya terbaca anggota, dan judul laporan tersembunyi dari publik sampai tim menampilkannya ([ADR 0009](../../adr/0009-laporan-crowd-hanya-untuk-tim-dan-pelapornya.md)). ADR itu berlaku bila berbeda dengan spec ini.
 - **Prasyarat:** Tahap 4 live (test case & run manual, mutation testing, dogfooding `0.4.0`).
 - **Ruang lingkup:** `apps/api` (modul baru `crowd`, perluasan `bugs`, `projects`), `apps/web` (area publik `/crowd`, tab project "Crowd", halaman triase, perluasan dashboard & detail bug, landing), `packages/shared` (schema, helper Markdown aman dipindah dari web), `tests/` (semua lapisan + baseline visual baru + ZAP), `tests/perf`, dokumentasi. Juga mengikat: spec Tahap 1 (otorisasi, keamanan), spec UI 2026-10-26 (CSP, komponen, tema), spec Tahap 2–4.
 

@@ -59,7 +59,8 @@ test.describe("Crowdtesting: kirim laporan", () => {
     const { seed, cycle, tester } = await setup(api);
     for (const title of ["Login lambat sekali", "Tombol bayar hilang"]) {
       const r = await submitted(api, cycle, tester, title);
-      await api.triage(seed.owner, seed.project.slug, r.number, { version: r.version, decision: "accept" });
+      const accepted = await api.triage(seed.owner, seed.project.slug, r.number, { version: r.version, decision: "accept" });
+      await api.showCrowdReport(seed.owner, seed.project.slug, accepted);
     }
     const { page } = await signedInPage(tester);
     await page.goto(`/crowd/c/${cycle.id}/report`);

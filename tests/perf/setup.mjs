@@ -273,10 +273,15 @@ async function seedCrowd(slug) {
       201,
       `seed crowd report ${r + 1}`,
     );
-    await expect(
+    const accepted = await expect(
       await api("POST", `/projects/${slug}/crowd-reports/${report.number}/triage`, { json: { version: report.version, decision: "accept" } }),
       200,
       `accept crowd report ${r + 1}`,
+    );
+    await expect(
+      await api("PATCH", `/projects/${slug}/crowd-reports/${report.number}`, { json: { version: accepted.version, hideFromKnownIssues: false } }),
+      200,
+      `show crowd report ${r + 1}`,
     );
   });
   return cycleIds;

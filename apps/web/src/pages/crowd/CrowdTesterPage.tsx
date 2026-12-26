@@ -50,7 +50,7 @@ export function CrowdTesterPage() {
           Laporan diterima terbaru
         </h2>
         {p.recentAccepted.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">Belum ada laporan yang diterima.</p>
+          <p className="m-0 text-sm text-muted-foreground">Belum ada laporan yang ditampilkan tim. Isi laporan hanya terlihat oleh tim dan pelapornya.</p>
         ) : (
           <ul className="m-0 grid list-none divide-y divide-border rounded-lg border bg-card p-0" data-testid="tester-recent">
             {p.recentAccepted.map((r, i) => (

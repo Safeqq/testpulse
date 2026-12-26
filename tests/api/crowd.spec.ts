@@ -112,14 +112,17 @@ test.describe("Crowdtesting lewat proxy: siklus hidup", () => {
     const bug = await check(await member.request.get(`${base}/bugs/1`), 200, bugDto);
     expect(bug.labels).toContain("crowd");
     expect(bug.crowdOrigin).toEqual({ cycleNumber: 1, cycleTitle: "Uji API crowd", reportNumber: 1, reporterName: tester.user.name });
-    const known = await check(await tester.request.get(`${API}/crowd/cycles/${open.id}/known-issues`), 200, knownIssuesPageDto);
-    expect(known.items.map((k) => k.title)).toEqual(["Checkout macet"]);
-    const hidden = await check(
-      await member.request.patch(`${base}/crowd-reports/1`, { data: { version: accepted.version, hideFromKnownIssues: true } }),
+    // Judul laporan hanya untuk tim dan pelapornya sampai tim menampilkannya.
+    const knownBefore = await check(await tester.request.get(`${API}/crowd/cycles/${open.id}/known-issues`), 200, knownIssuesPageDto);
+    expect(knownBefore.items).toEqual([]);
+    const shown = await check(
+      await member.request.patch(`${base}/crowd-reports/1`, { data: { version: accepted.version, hideFromKnownIssues: false } }),
       200,
       teamCrowdReportDto,
     );
-    expect(hidden.hideFromKnownIssues).toBe(true);
+    expect(shown.hideFromKnownIssues).toBe(false);
+    const known = await check(await tester.request.get(`${API}/crowd/cycles/${open.id}/known-issues`), 200, knownIssuesPageDto);
+    expect(known.items.map((k) => k.title)).toEqual(["Checkout macet"]);
     const cycleBoard = await check(await tester.request.get(`${API}/crowd/cycles/${open.id}/leaderboard`), 200, leaderboardDto);
     expect(cycleBoard.entries[0]).toMatchObject({ rank: 1, user: { id: tester.user.id }, points: 5, accepted: 1 });
     await check(await member.request.get(`${base}/cycles/1/leaderboard`), 200, leaderboardDto);

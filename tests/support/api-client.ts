@@ -243,6 +243,17 @@ export class TestApi {
     );
   }
 
+  /** Menampilkan judul laporan diterima ke publik (bawaannya hanya untuk tim dan pelapornya). */
+  async showCrowdReport(user: TestUser, slug: string, report: Pick<TeamCrowdReportDto, "number" | "version">): Promise<TeamCrowdReportDto> {
+    return expectStatus<TeamCrowdReportDto>(
+      await user.request.patch(`${API}/projects/${slug}/crowd-reports/${report.number}`, {
+        data: { version: report.version, hideFromKnownIssues: false },
+      }),
+      200,
+      "showCrowdReport",
+    );
+  }
+
   async removeParticipant(user: TestUser, slug: string, cycleNumber: number, userId: string): Promise<void> {
     await expectStatus(
       await user.request.post(`${API}/projects/${slug}/cycles/${cycleNumber}/participants/${userId}/remove`, { data: {} }),

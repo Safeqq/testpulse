@@ -41,6 +41,12 @@ export const bugByNumber = (projectId: string, number: number) =>
   and(eq(bugs.projectId, projectId), eq(bugs.number, number));
 
 /**
+ * Bug dari laporan crowd menyalin isi laporannya, jadi hanya anggota project yang boleh membacanya, juga di project
+ * publik (ADR 0009). Selain anggota hanya melihat bug tanpa laporan asal.
+ */
+export const visibleBugs = (isMember: boolean): SQL | undefined => (isMember ? undefined : isNull(bugs.crowdReportId));
+
+/**
  * Urutan label yang deterministik di semua lingkungan: urutan code unit (label hanya `[a-z0-9-]`), dihitung di JS,
  * bukan `ORDER BY` yang bergantung pada collation database.
  */
@@ -238,8 +244,11 @@ export async function loadBugDto(db: Queryable, bugId: string): Promise<BugDto> 
   };
 }
 
-export async function findBugByNumber(db: Queryable, projectId: string, number: number): Promise<BugDto | null> {
-  const [row] = await db.select({ id: bugs.id }).from(bugs).where(bugByNumber(projectId, number));
+export async function findBugByNumber(db: Queryable, projectId: string, number: number, isMember: boolean): Promise<BugDto | null> {
+  const [row] = await db
+    .select({ id: bugs.id })
+    .from(bugs)
+    .where(and(bugByNumber(projectId, number), visibleBugs(isMember)));
   return row ? loadBugDto(db, row.id) : null;
 }
 
@@ -261,6 +270,7 @@ export interface ListBugsOptions {
   projectId: string;
   /** User yang login (untuk `assignee=me`); anonim + `me` = tidak ada bug yang cocok. */
   userId: string | null;
+  isMember: boolean;
   query: Omit<BugListQuery, "cursor">;
   after?: BugCursor;
   limit: number;
@@ -276,7 +286,7 @@ export async function listBugs(
   opts: ListBugsOptions,
 ): Promise<{ bug: BugSummaryDto; position: BugCursor }[]> {
   const { query } = opts;
-  const conditions: SQL[] = [eq(bugs.projectId, opts.projectId)];
+  const conditions: (SQL | undefined)[] = [eq(bugs.projectId, opts.projectId), visibleBugs(opts.isMember)];
 
   if (query.status !== "all") {
     const statuses = STATUS_FILTER[query.status] ?? [query.status];
@@ -325,15 +335,15 @@ export async function listBugs(
 }
 
 /**
- * Label yang dipakai bug project ini, unik dan urut abjad. `COLLATE "C"` (urutan byte = urutan `sortLabels` untuk
+ * Label yang dipakai bug project ini (yang boleh dilihat pembacanya), unik dan urut abjad. `COLLATE "C"` (urutan byte = urutan `sortLabels` untuk
  * `[a-z0-9-]`) agar urutan dan potongan `limit` sama di semua lingkungan.
  */
-export async function listLabels(db: Queryable, projectId: string, limit: number): Promise<string[]> {
+export async function listLabels(db: Queryable, projectId: string, isMember: boolean, limit: number): Promise<string[]> {
   const rows = await db
     .select({ label: bugLabels.label })
     .from(bugLabels)
     .innerJoin(bugs, eq(bugs.id, bugLabels.bugId))
-    .where(eq(bugs.projectId, projectId))
+    .where(and(eq(bugs.projectId, projectId), visibleBugs(isMember)))
     .groupBy(bugLabels.label)
     .orderBy(sql`${bugLabels.label} collate "C"`)
     .limit(limit);

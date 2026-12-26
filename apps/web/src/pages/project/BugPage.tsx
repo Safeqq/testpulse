@@ -208,7 +208,7 @@ function BugView({ project, initial }: { project: ProjectDto; initial: BugDto })
             </>
           ) : null}
         </p>
-        {bug.crowdOrigin ? <BugCrowdOrigin slug={slug} origin={bug.crowdOrigin} isMember={project.myRole !== null} /> : null}
+        {bug.crowdOrigin ? <BugCrowdOrigin slug={slug} origin={bug.crowdOrigin} /> : null}
         <BugTitleEditor key={`title-${epoch}`} title={bug.title} canEdit={canWrite} headingRef={headingRef} onSave={save} />
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <span ref={statusRef} tabIndex={-1} className="outline-hidden" data-testid="bug-status">

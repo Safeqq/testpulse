@@ -108,6 +108,9 @@ async function reportCore(db: Queryable, id: string) {
       triagerName: triagerUser.name,
       duplicateNumber: duplicateReport.number,
       duplicateTitle: duplicateReport.title,
+      duplicateReporterId: duplicateReport.reporterId,
+      duplicateStatus: duplicateReport.status,
+      duplicateHidden: duplicateReport.hideFromKnownIssues,
       bugNumber: bugs.number,
       bugTitle: bugs.title,
       bugStatus: bugs.status,
@@ -150,13 +153,19 @@ async function reportCore(db: Queryable, id: string) {
   };
 }
 
-/** Laporan sisi pelapor (API publik). */
+/**
+ * Laporan sisi pelapor (API publik). Judul laporan asal duplikat hanya disertakan bila laporan itu miliknya sendiri
+ * atau ditampilkan tim di "Masalah yang sudah diketahui" (ADR 0009).
+ */
 export async function loadCrowdReportDto(db: Queryable, id: string): Promise<CrowdReportDto> {
   const core = (await reportCore(db, id))!;
+  const { row, duplicateOf } = core;
+  const titleVisible =
+    row.duplicateReporterId === row.report.reporterId || (row.duplicateStatus === "accepted" && row.duplicateHidden === false);
   return {
     ...core.base,
-    cycle: { id: core.row.report.cycleId, title: core.row.cycleTitle },
-    duplicateOf: core.duplicateOf,
+    cycle: { id: row.report.cycleId, title: row.cycleTitle },
+    duplicateOf: duplicateOf && !titleVisible ? { ...duplicateOf, title: null } : duplicateOf,
   };
 }
 

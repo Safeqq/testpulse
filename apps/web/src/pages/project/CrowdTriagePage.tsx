@@ -141,7 +141,7 @@ function TriageView({ project, initial, reload }: { project: ProjectDto; initial
           <Reopen slug={slug} report={report} onSaved={setReport} onConflict={() => setConflict(true)} />
         ) : null}
         {canTriage && report.status === "accepted" ? (
-          <HideToggle slug={slug} report={report} onSaved={setReport} onConflict={() => setConflict(true)} />
+          <ShowToggle slug={slug} report={report} onSaved={setReport} onConflict={() => setConflict(true)} />
         ) : null}
       </aside>
     </div>
@@ -506,23 +506,23 @@ function Reopen({ slug, report, onSaved, onConflict }: ActionProps) {
   );
 }
 
-function HideToggle({ slug, report, onSaved, onConflict }: ActionProps) {
+function ShowToggle({ slug, report, onSaved, onConflict }: ActionProps) {
   const id = useId();
   // Optimistis: kotak centang langsung berubah, dan kembali bila penyimpanan gagal.
-  const [checked, setChecked] = useState(report.hideFromKnownIssues);
+  const [checked, setChecked] = useState(!report.hideFromKnownIssues);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function toggle(hide: boolean) {
-    setChecked(hide);
+  async function toggle(show: boolean) {
+    setChecked(show);
     setBusy(true);
     setError(null);
     try {
-      const saved = await api.crowdReports.setHidden(slug, report.number, { version: report.version, hideFromKnownIssues: hide });
+      const saved = await api.crowdReports.setHidden(slug, report.number, { version: report.version, hideFromKnownIssues: !show });
       onSaved(saved);
-      setMessage(hide ? "Laporan disembunyikan dari daftar masalah diketahui." : "Laporan tampil lagi di daftar masalah diketahui.");
+      setMessage(show ? "Judul laporan sekarang tampil untuk semua orang." : "Judul laporan disembunyikan lagi.");
     } catch (err) {
-      setChecked(!hide);
+      setChecked(!show);
       if (isConflict(err)) onConflict();
       else setError(errorMessage(err, "Gagal mengubah. Coba lagi."));
     } finally {
@@ -539,11 +539,11 @@ function HideToggle({ slug, report, onSaved, onConflict }: ActionProps) {
           disabled={busy}
           onChange={(e) => void toggle(e.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"
-          data-testid="triage-hide"
+          data-testid="triage-show"
         />
-        <span>Sembunyikan dari daftar masalah diketahui (mis. masalah keamanan)</span>
+        <span>Tampilkan judulnya untuk semua orang di daftar masalah diketahui dan profil tester</span>
       </label>
-      <p role="status" className={message ? "m-0 text-sm text-muted-foreground" : "sr-only"} data-testid="triage-hide-message">
+      <p role="status" className={message ? "m-0 text-sm text-muted-foreground" : "sr-only"} data-testid="triage-show-message">
         {message}
       </p>
       <p role="alert" className={error ? "m-0 text-sm font-medium text-destructive" : "sr-only"}>

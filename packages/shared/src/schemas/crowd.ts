@@ -348,7 +348,8 @@ const reportContent = {
 export const crowdReportDto = z.object({
   ...reportContent,
   cycle: z.object({ id: z.string(), title: z.string() }),
-  duplicateOf: z.object({ number: z.number(), title: z.string() }).nullable(),
+  // Judul `null`: laporan asal milik orang lain dan tidak ditampilkan tim.
+  duplicateOf: z.object({ number: z.number(), title: z.string().nullable() }).nullable(),
 });
 export type CrowdReportDto = z.infer<typeof crowdReportDto>;
 

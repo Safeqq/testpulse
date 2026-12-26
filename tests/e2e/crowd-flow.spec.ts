@@ -1,5 +1,5 @@
 import { horizontalOverflow, mobileContextOptions } from "../support/bugs.js";
-import { crowdReportBody, joinedTester, seedCrowd } from "../support/crowd.js";
+import { acceptedReport, crowdReportBody, joinedTester, seedCrowd } from "../support/crowd.js";
 import { expect, test } from "../support/fixtures.js";
 
 const triagePath = (slug: string, number: number) => `/p/${slug}/crowd-reports/${number}`;
@@ -80,14 +80,39 @@ test.describe("Crowdtesting: alur lengkap", () => {
     await tester.goto("/crowd/leaderboard");
     await expect(tester.getByTestId("leaderboard")).toContainText(testerUser.user.name);
 
-    // Laporan masuk daftar masalah diketahui; disembunyikan → hilang.
+    // Judul laporan tidak publik sampai tim menampilkannya, dan bisa disembunyikan lagi.
     await tester.goto(`${cycleUrl}?tab=masalah`);
+    await expect(tester.getByTestId("known-issues")).toContainText("Tim belum menampilkan masalah apa pun");
+    await expect(tester.getByTestId("known-issue-0")).toHaveCount(0);
+    await expect(admin.getByTestId("triage-show")).not.toBeChecked();
+    await admin.getByTestId("triage-show").check();
+    await expect(admin.getByTestId("triage-show-message")).toContainText("tampil untuk semua orang");
+    await tester.reload();
     await expect(tester.getByTestId("known-issue-0")).toContainText("Tombol bayar tidak merespons");
-    await admin.getByTestId("triage-hide").check();
-    await expect(admin.getByTestId("triage-hide-message")).toContainText("disembunyikan");
+    await admin.getByTestId("triage-show").uncheck();
+    await expect(admin.getByTestId("triage-show-message")).toContainText("disembunyikan lagi");
     await tester.reload();
     await expect(tester.getByTestId("known-issues")).toBeVisible();
     await expect(tester.getByTestId("known-issue-0")).toHaveCount(0);
+  });
+
+  // ADR 0009: laporan crowd hanya untuk tim dan pelapornya, juga setelah menjadi bug di project publik.
+  test("project publik: bug dari laporan crowd hanya terlihat anggota tim", async ({ api, page, signedInPage }) => {
+    const seed = await seedCrowd(api, { visibility: "public" });
+    const cycle = seed.cycles[0]!;
+    const accepted = await acceptedReport(api, seed, cycle, await joinedTester(api, cycle), "major", "Isi laporan rahasia");
+    const bugsPath = `/p/${seed.project.slug}/bugs`;
+
+    const { page: owner } = await signedInPage(seed.owner);
+    await owner.goto(bugsPath);
+    await expect(owner.locator("main")).toContainText("Isi laporan rahasia");
+
+    await page.goto(bugsPath);
+    await expect(page.getByTestId("bugs-empty")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("Isi laporan rahasia");
+    await page.goto(`${bugsPath}/${accepted.bug!.number}`);
+    await expect(page.locator("main")).toContainText("tidak ditemukan");
+    await expect(page.locator("main")).not.toContainText("Isi laporan rahasia");
   });
 
   test("tolak dengan alasan, kembalikan, dan duplikat hanya ke kandidat sah", async ({ api, signedInPage }) => {

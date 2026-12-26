@@ -3,7 +3,7 @@ import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import type { Db, Queryable } from "../../db/client.js";
 import { bugComments, bugEvents, bugs, users } from "../../db/schema.js";
 import type { ActivityCursor } from "./activity-cursor.js";
-import { bugByNumber, microIso } from "./read.repository.js";
+import { bugByNumber, microIso, visibleBugs } from "./read.repository.js";
 
 /**
  * Komentar & linimasa aktivitas bug (spec Tahap 3 §3.4, §6). Email user tidak pernah dipilih: hanya `id` dan `name`.
@@ -54,8 +54,11 @@ async function loadComment(db: Queryable, commentId: string): Promise<CommentDto
 }
 
 /** Id bug di project ini menurut nomornya, atau `null`. */
-export async function findBugId(db: Queryable, projectId: string, number: number): Promise<string | null> {
-  const [row] = await db.select({ id: bugs.id }).from(bugs).where(bugByNumber(projectId, number));
+export async function findBugId(db: Queryable, projectId: string, number: number, isMember: boolean): Promise<string | null> {
+  const [row] = await db
+    .select({ id: bugs.id })
+    .from(bugs)
+    .where(and(bugByNumber(projectId, number), visibleBugs(isMember)));
   return row?.id ?? null;
 }
 

@@ -283,7 +283,7 @@ function KnownIssues({ cycleId }: { cycleId: string }) {
       </h2>
       <p className="m-0 text-sm text-muted-foreground">Cek daftar ini sebelum mengirim laporan agar tidak dobel.</p>
       {list.items.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">Belum ada laporan yang diterima.</p>
+        <p className="m-0 text-sm text-muted-foreground">Tim belum menampilkan masalah apa pun di sini.</p>
       ) : (
         <ul className="m-0 grid list-none divide-y divide-border rounded-lg border bg-card p-0">
           {list.items.map((issue, i) => (

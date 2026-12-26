@@ -58,7 +58,8 @@ function TriageResult({ report }: { report: CrowdReportDto }) {
   if (report.status === "duplicate" && report.duplicateOf) {
     return (
       <p className="m-0 [overflow-wrap:anywhere]" data-testid="my-report-triage">
-        Duplikat dari {reportCode(report.duplicateOf.number)} · “{report.duplicateOf.title}”
+        Duplikat dari {reportCode(report.duplicateOf.number)}
+        {report.duplicateOf.title === null ? " (laporan tester lain)" : ` · “${report.duplicateOf.title}”`}
       </p>
     );
   }

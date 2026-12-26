@@ -18,12 +18,12 @@
     "@testpulse/shared": "workspace:*"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.10.0",
+    "@axe-core/playwright": "^4.14.1",
     "@faker-js/faker": "^10.6.0",
-    "@playwright/test": "^1.55.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.2",
-    "allure-playwright": "^3.4.0",
-    "electron": "45.3.2",
+    "allure-playwright": "^3.16.0",
+    "electron": "45.8.2",
     "typescript": "^6.0.3"
   }
 }
